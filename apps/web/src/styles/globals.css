@@ -1,0 +1,48 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+
+/* Tokens de la marca ZYNEX (AGENTS.md §14.6). Los componentes usan estos nombres, nunca colores sueltos. */
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+
+  --color-background: #f7f7f5;
+  --color-foreground: #1c1d21;
+  --color-card: #ffffff;
+  --color-card-foreground: #1c1d21;
+  --color-muted: #eeeeea;
+  --color-muted-foreground: #6b6b72;
+  --color-border: #e5e5e0;
+  --color-input: #e5e5e0;
+  --color-ring: #d99a06;
+
+  --color-primary: #f7b924;
+  --color-primary-hover: #d99a06;
+  --color-primary-foreground: #1c1d21;
+  --color-primary-soft: #fef5dc;
+
+  --color-sidebar: #1c1d21;
+  --color-sidebar-foreground: #d4d4d8;
+  --color-sidebar-muted: #2a2b31;
+
+  --color-success: #16a34a;
+  --color-success-soft: #dcfce7;
+  --color-pending: #ea7a0b;
+  --color-pending-soft: #ffedd5;
+  --color-destructive: #dc2626;
+  --color-destructive-soft: #fee2e2;
+
+  --radius-lg: 0.75rem;
+  --radius-md: 0.625rem;
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+  }
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+  }
+  :focus-visible {
+    @apply outline-3 outline-offset-2 outline-ring;
+  }
+}

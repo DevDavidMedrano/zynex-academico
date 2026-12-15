@@ -1,0 +1,111 @@
+{
+  "id": "6d764ec4-d68b-43c7-8511-34cb20129122",
+  "prevId": "c783f7f7-7b23-446f-8f72-6d2ec1d6117b",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.institutions": {
+      "name": "institutions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "education_level": {
+          "name": "education_level",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'secondary'"
+        },
+        "grade_scale": {
+          "name": "grade_scale",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 10
+        },
+        "passing_grade": {
+          "name": "passing_grade",
+          "type": "numeric(5, 2)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'6'"
+        },
+        "decimals": {
+          "name": "decimals",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "timezone": {
+          "name": "timezone",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'America/Mexico_City'"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "institutions_grade_scale_chk": {
+          "name": "institutions_grade_scale_chk",
+          "value": "\"institutions\".\"grade_scale\" in (10, 100)"
+        },
+        "institutions_education_level_chk": {
+          "name": "institutions_education_level_chk",
+          "value": "\"institutions\".\"education_level\" in ('primary', 'secondary', 'university')"
+        },
+        "institutions_decimals_chk": {
+          "name": "institutions_decimals_chk",
+          "value": "\"institutions\".\"decimals\" between 0 and 2"
+        },
+        "institutions_passing_grade_chk": {
+          "name": "institutions_passing_grade_chk",
+          "value": "\"institutions\".\"passing_grade\" >= 0 and \"institutions\".\"passing_grade\" <= \"institutions\".\"grade_scale\""
+        }
+      },
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

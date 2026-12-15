@@ -1,0 +1,61 @@
+# ZYNEX Académico — infraestructura de desarrollo local.
+# La API y la web corren con `pnpm dev` (más rápido en Windows); aquí solo van base de datos y almacenamiento.
+# Los puertos se publican únicamente en 127.0.0.1.
+name: zynex-academico
+
+services:
+  postgres:
+    image: postgres:17.6-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?Definir POSTGRES_USER en .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Definir POSTGRES_PASSWORD en .env}
+      POSTGRES_DB: ${POSTGRES_DB:?Definir POSTGRES_DB en .env}
+      TZ: UTC
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Almacenamiento compatible con S3 (ver docs/adr/0002-almacenamiento-s3-desarrollo.md).
+  storage:
+    image: chrislusf/seaweedfs:3.97
+    restart: unless-stopped
+    command: >
+      server -dir=/data -ip=storage -ip.bind=0.0.0.0
+      -master.volumeSizeLimitMB=512 -volume.max=0
+      -s3 -s3.port=8333 -s3.config=/etc/seaweedfs/s3.json
+    configs:
+      - source: s3_identities
+        target: /etc/seaweedfs/s3.json
+    ports:
+      - "127.0.0.1:8333:8333"
+    volumes:
+      - s3data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:9333/cluster/status || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+configs:
+  s3_identities:
+    content: |
+      {
+        "identities": [
+          {
+            "name": "zynex-api",
+            "credentials": [{ "accessKey": "${S3_ACCESS_KEY:?Definir S3_ACCESS_KEY}", "secretKey": "${S3_SECRET_KEY:?Definir S3_SECRET_KEY}" }],
+            "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+          }
+        ]
+      }
+
+volumes:
+  pgdata:
+  s3data:

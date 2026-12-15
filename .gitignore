@@ -1,0 +1,13 @@
+node_modules/
+dist/
+coverage/
+.vite/
+*.log
+*.tsbuildinfo
+test-results/
+playwright-report/
+
+# Variables de entorno: nunca se versionan (usar .env.example)
+.env
+.env.*
+!.env.example

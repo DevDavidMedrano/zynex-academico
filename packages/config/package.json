@@ -1,0 +1,9 @@
+{
+  "name": "@zynex/config",
+  "version": "0.0.0",
+  "private": true,
+  "files": [
+    "tsconfig.base.json",
+    "dependency-cruiser.cjs"
+  ]
+}

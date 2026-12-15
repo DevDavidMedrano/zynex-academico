@@ -1,0 +1,11 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+
+# Solo estos paquetes pueden ejecutar scripts de instalación (descargan binarios nativos).
+allowBuilds:
+  esbuild: true
+
+permissions:
+  "@tanstack/react-router":
+    skills: false

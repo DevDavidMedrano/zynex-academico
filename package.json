@@ -1,0 +1,30 @@
+{
+  "name": "zynex-academico",
+  "version": "1.0.0-alpha.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.29.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter \"./apps/*\" dev",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "typecheck": "pnpm -r typecheck",
+    "depcruise": "depcruise --config packages/config/dependency-cruiser.cjs apps/api/src && node packages/config/check-pure-layers.mjs",
+    "test": "pnpm -r test",
+    "build": "pnpm -r build",
+    "infra:up": "docker compose up -d --wait",
+    "infra:down": "docker compose down",
+    "db:generate": "pnpm --filter @zynex/api db:generate",
+    "db:migrate": "pnpm --filter @zynex/api db:migrate",
+    "db:seed": "pnpm --filter @zynex/api db:seed"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.11",
+    "@zynex/config": "workspace:*",
+    "dependency-cruiser": "^18.9.1",
+    "typescript": "~6.0.3"
+  }
+}

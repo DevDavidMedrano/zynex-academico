@@ -1,0 +1,4 @@
+{
+  "extends": "@zynex/config/tsconfig.base.json",
+  "include": ["src"]
+}
