@@ -1,4 +1,4 @@
-import { index, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { index, integer, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { institutions } from "./institutions";
 
 /**
@@ -21,3 +21,10 @@ export const auditLogs = pgTable(
   },
   (t) => [index("audit_logs_institution_created_idx").on(t.institutionId, t.createdAt)],
 );
+
+/** Contadores de límite de frecuencia por clave y ventana (subidas, envíos). Se pueden borrar sin perder nada. */
+export const rateLimits = pgTable("rate_limits", {
+  key: text().primaryKey(),
+  windowStart: timestamp({ withTimezone: true }).notNull(),
+  count: integer().notNull(),
+});

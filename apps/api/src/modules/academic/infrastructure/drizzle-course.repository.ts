@@ -14,6 +14,7 @@ export class DrizzleCourseRepository implements CourseRepository {
   async listViews(institutionId: string, filter: CourseFilter): Promise<CourseView[]> {
     const conditions: SQL[] = [eq(courses.institutionId, institutionId)];
     if (filter.teacherId) conditions.push(eq(courses.teacherId, filter.teacherId));
+    if (filter.courseIds) conditions.push(inArray(courses.id, filter.courseIds.length ? [...filter.courseIds] : [""]));
     if (filter.studentId) {
       conditions.push(
         inArray(

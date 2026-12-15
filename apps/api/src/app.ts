@@ -9,16 +9,23 @@ import type { Env } from "./infrastructure/config/env";
 import type { Database } from "./infrastructure/db/client";
 import { createDbContext } from "./infrastructure/db/db-context";
 import { UuidGenerator } from "./infrastructure/ids/uuid-generator";
+import { PostgresRateLimiter } from "./infrastructure/rate-limit/postgres-rate-limiter";
+import { createS3Client } from "./infrastructure/storage/s3-client";
 import type { DirectoryUser, UserDirectory } from "./modules/academic";
 import { createAcademicModule } from "./modules/academic/academic.module";
+import type { CourseAccess, SubmissionActivity } from "./modules/assignments";
+import { createAssignmentsModule } from "./modules/assignments/assignments.module";
+import { createFilesModule } from "./modules/files/files.module";
 import { normalizeUsername, type UserAccount } from "./modules/identity";
 import { createIdentityModule } from "./modules/identity/identity.module";
 import { createInstitutionsModule } from "./modules/institutions/institutions.module";
+import { createSubmissionsModule } from "./modules/submissions/submissions.module";
 import { createSystemModule } from "./modules/system/system.module";
 import { createRouter } from "./presentation/http/create-router";
 import { createErrorHandler, notFoundHandler } from "./presentation/http/error-handler";
 import { originGuard } from "./presentation/http/origin-guard";
 import { requestLogger } from "./presentation/http/request-logger";
+import type { Actor } from "./shared/kernel/actor";
 import type { Logger } from "./shared/kernel/logger";
 
 export interface AppDeps {
@@ -40,6 +47,7 @@ export function createApp({ env, logger, db, sql, version }: AppDeps) {
   // comparte una sola transacción.
   const dbContext = createDbContext(db);
   const audit = new DrizzleAuditTrail(dbContext);
+  const rateLimiter = new PostgresRateLimiter(dbContext, clock);
 
   const system = createSystemModule({ sql, storageEndpoint: env.S3_ENDPOINT, clock, version });
   const identity = createIdentityModule({
@@ -83,6 +91,79 @@ export function createApp({ env, logger, db, sql, version }: AppDeps) {
   };
   const academic = createAcademicModule({ dbContext, guards: identity.guards, audit, ids, directory });
 
+  // ---------- Fase 2: archivos, actividades y entregas ----------
+  const settingsOf = (actor: Actor) => institutions.api.getSettings.execute(actor);
+  const files = createFilesModule({
+    dbContext,
+    guards: identity.guards,
+    s3: createS3Client({
+      endpoint: env.S3_ENDPOINT,
+      region: env.S3_REGION,
+      accessKeyId: env.S3_ACCESS_KEY,
+      secretAccessKey: env.S3_SECRET_KEY,
+    }),
+    bucket: env.S3_BUCKET,
+    limits: { get: async (actor) => settingsOf(actor) },
+    clock,
+    ids,
+    rateLimiter,
+  });
+  const courseAccess: CourseAccess = {
+    courses: async (institutionId, filter) =>
+      (await academic.api.courseViews(institutionId, filter)).map((v) => ({
+        id: v.id,
+        teacherId: v.teacher.id,
+        subject: v.subject.name,
+        group: v.group.name,
+      })),
+    enrolledStudentIds: academic.api.enrolledStudentIds,
+    isEnrolled: academic.api.isEnrolled,
+  };
+  // Actividades y entregas se necesitan mutuamente; la referencia se resuelve al atender la petición.
+  let submissionsApi: SubmissionActivity | undefined;
+  const activity = (): SubmissionActivity => {
+    if (!submissionsApi) throw new Error("El módulo de entregas aún no está listo.");
+    return submissionsApi;
+  };
+  const assignments = createAssignmentsModule({
+    dbContext,
+    guards: identity.guards,
+    audit,
+    clock,
+    ids,
+    courses: courseAccess,
+    terms: { termIds: async (actor) => (await institutions.api.listTerms.execute(actor)).map((t) => t.id) },
+    files: files.api,
+    activity: {
+      stats: (institutionId, assignmentIds) => activity().stats(institutionId, assignmentIds),
+      hasSubmissions: (institutionId, assignmentId) => activity().hasSubmissions(institutionId, assignmentId),
+      hasSentVersions: (institutionId, assignmentId) => activity().hasSentVersions(institutionId, assignmentId),
+      studentsWithVersions: (institutionId, assignmentId) =>
+        activity().studentsWithVersions(institutionId, assignmentId),
+    },
+  });
+  const submissions = createSubmissionsModule({
+    dbContext,
+    guards: identity.guards,
+    audit,
+    clock,
+    ids,
+    assignments: assignments.api,
+    files: files.api,
+    directory: {
+      names: async (institutionId, userIds) =>
+        new Map(
+          (await identity.api.findUsersByIds(institutionId, userIds)).map((u) => [
+            u.id,
+            { fullName: u.fullName, username: u.displayUsername },
+          ]),
+        ),
+    },
+    limits: { maxFiles: async (actor) => (await settingsOf(actor)).maxFilesPerSubmission },
+    rateLimiter,
+  });
+  submissionsApi = submissions.api;
+
   const app = createRouter();
   app.use("*", requestId());
   app.use("*", secureHeaders());
@@ -113,6 +194,9 @@ export function createApp({ env, logger, db, sql, version }: AppDeps) {
   app.route("/api/v1", identity.router);
   app.route("/api/v1", institutions.router);
   app.route("/api/v1", academic.router);
+  app.route("/api/v1", files.router);
+  app.route("/api/v1", assignments.router);
+  app.route("/api/v1", submissions.router);
 
   app.doc31("/api/v1/openapi.json", {
     openapi: "3.1.0",
@@ -121,5 +205,8 @@ export function createApp({ env, logger, db, sql, version }: AppDeps) {
 
   app.notFound(notFoundHandler);
   app.onError(createErrorHandler(logger));
-  return app;
+  return Object.assign(app, {
+    /** Tareas periódicas idempotentes (las arranca index.ts; con pg-boss pasarán a trabajos programados). */
+    maintenance: { purgeStaleUploads: files.purgeStaleUploads },
+  });
 }

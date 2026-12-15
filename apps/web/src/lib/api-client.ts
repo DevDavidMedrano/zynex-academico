@@ -20,6 +20,11 @@ interface RequestOptions {
   signal?: AbortSignal;
 }
 
+/** Cabeceras extra de una mutación (por ejemplo, `Idempotency-Key`). */
+interface SendOptions {
+  headers?: Record<string, string>;
+}
+
 export type HttpMethod = "POST" | "PUT" | "PATCH" | "DELETE";
 
 const NETWORK_ERROR = new ApiRequestError(0, "NETWORK_ERROR", "No se pudo conectar con el servidor.");
@@ -62,17 +67,28 @@ export async function apiGet<T>(path: string, schema: z.ZodType<T>, options: Req
  * POST/PUT/PATCH/DELETE con cuerpo JSON. Si se pasa `schema`, valida la respuesta;
  * sin esquema (por ejemplo, 204) devuelve `undefined`.
  */
-export function apiSend<T>(method: HttpMethod, path: string, body: unknown, schema: z.ZodType<T>): Promise<T>;
+export function apiSend<T>(
+  method: HttpMethod,
+  path: string,
+  body: unknown,
+  schema: z.ZodType<T>,
+  options?: SendOptions,
+): Promise<T>;
 export function apiSend(method: HttpMethod, path: string, body?: unknown): Promise<void>;
 export async function apiSend<T>(
   method: HttpMethod,
   path: string,
   body?: unknown,
   schema?: z.ZodType<T>,
+  options: SendOptions = {},
 ): Promise<T | undefined> {
   const response = await send(path, {
     method,
-    headers: { Accept: "application/json", ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
+    headers: {
+      Accept: "application/json",
+      ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+      ...options.headers,
+    },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   if (!response.ok) throw await toApiError(response);

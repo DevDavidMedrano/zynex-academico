@@ -1,7 +1,9 @@
 import { randomUUID } from "node:crypto";
+import { CreateBucketCommand, PutBucketCorsCommand } from "@aws-sdk/client-s3";
 import { hashPassword } from "better-auth/crypto";
 import { and, eq } from "drizzle-orm";
 import { readEnv } from "../config/env";
+import { createS3Client } from "../storage/s3-client";
 import { createDatabase } from "./client";
 import { accounts, courses, enrollments, groups, institutions, subjects, terms, users } from "./schema";
 
@@ -135,6 +137,32 @@ try {
   console.log(
     `Seed listo: ${PEOPLE.length} usuarios (admin ADMIN-001, docentes DOC-0142/DOC-0157, alumnos ZX-2026-0001…0010).`,
   );
+  // Almacenamiento de desarrollo: bucket privado y CORS para que el navegador suba con URL firmada.
+  const s3 = createS3Client({
+    endpoint: env.S3_ENDPOINT,
+    region: env.S3_REGION,
+    accessKeyId: env.S3_ACCESS_KEY,
+    secretAccessKey: env.S3_SECRET_KEY,
+  });
+  await s3.send(new CreateBucketCommand({ Bucket: env.S3_BUCKET })).catch((e: Error) => {
+    if (e.name !== "BucketAlreadyOwnedByYou" && e.name !== "BucketAlreadyExists") throw e;
+  });
+  await s3.send(
+    new PutBucketCorsCommand({
+      Bucket: env.S3_BUCKET,
+      CORSConfiguration: {
+        CORSRules: [
+          {
+            AllowedOrigins: [env.WEB_ORIGIN],
+            AllowedMethods: ["PUT", "GET"],
+            AllowedHeaders: ["*"],
+            MaxAgeSeconds: 600,
+          },
+        ],
+      },
+    }),
+  );
+  console.log(`Almacenamiento listo: bucket ${env.S3_BUCKET}.`);
 } finally {
   await sql.end();
 }

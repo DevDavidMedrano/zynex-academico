@@ -10,6 +10,7 @@ import {
 } from "@tanstack/react-router";
 import type { Me, Role } from "@zynex/contracts";
 import type { ReactNode } from "react";
+import { z } from "zod";
 import { AppShell } from "@/components/layout/app-shell";
 import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/states";
@@ -24,6 +25,12 @@ import { meQueryOptions } from "@/features/auth/api/auth-api";
 import { ChangePasswordPage } from "@/features/auth/components/change-password-page";
 import { LoginPage } from "@/features/auth/components/login-page";
 import { ProfilePage } from "@/features/auth/components/profile-page";
+import { EditAssignmentPage, NewAssignmentPage } from "@/features/coursework/components/assignment-form-page";
+import { StudentAssignmentPage } from "@/features/coursework/components/student-assignment-page";
+import { StudentAssignmentsPage } from "@/features/coursework/components/student-assignments-page";
+import { SubmissionReviewPage } from "@/features/coursework/components/submission-review-page";
+import { TeacherAssignmentPage } from "@/features/coursework/components/teacher-assignment-page";
+import { TeacherAssignmentsPage } from "@/features/coursework/components/teacher-assignments-page";
 import { HomePage } from "@/features/home/components/home-page";
 import { ImportPage } from "@/features/import/components/import-page";
 import { SettingsPage } from "@/features/institution/components/settings-page";
@@ -123,6 +130,32 @@ const page = <TPath extends string>(path: TPath, title: Title, component: () => 
   });
 
 const ADMIN: Role[] = ["institution_admin"];
+const TEACHER: Role[] = ["teacher"];
+const STUDENT: Role[] = ["student"];
+
+/** Filtros de la lista de actividades del docente en la URL (se pueden compartir y sobreviven a recargar). */
+const AssignmentsSearchSchema = z.object({
+  courseId: z.string().optional().catch(undefined),
+  publication: z.enum(["draft", "scheduled", "published"]).optional().catch(undefined),
+});
+
+const assignmentsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/actividades",
+  staticData: { title: () => "Actividades" },
+  beforeLoad: requireRole(...TEACHER),
+  validateSearch: AssignmentsSearchSchema,
+  component: TeacherAssignmentsPage,
+});
+
+const newAssignmentRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/actividades/nueva",
+  staticData: { title: () => "Nueva actividad" },
+  beforeLoad: requireRole(...TEACHER),
+  validateSearch: z.object({ courseId: z.string().optional().catch(undefined) }),
+  component: NewAssignmentPage,
+});
 
 const routeTree = rootRoute.addChildren([
   loginRoute,
@@ -139,7 +172,14 @@ const routeTree = rootRoute.addChildren([
     page("/sistema", () => "Estado del sistema", SystemStatusPage, ADMIN),
     page("/mis-grupos", (t) => `Mis ${t.groups.toLowerCase()}`, TeacherCoursesPage, ["teacher"]),
     page("/mis-grupos/$courseId", (t) => `Mis ${t.groups.toLowerCase()}`, TeacherCoursePage, ["teacher"]),
-    page("/mis-materias", () => "Mis materias", StudentCoursesPage, ["student"]),
+    page("/mis-materias", () => "Mis materias", StudentCoursesPage, STUDENT),
+    assignmentsRoute,
+    newAssignmentRoute,
+    page("/actividades/$assignmentId", () => "Actividad", TeacherAssignmentPage, TEACHER),
+    page("/actividades/$assignmentId/editar", () => "Editar actividad", EditAssignmentPage, TEACHER),
+    page("/entregas/$submissionId", () => "Revisar entrega", SubmissionReviewPage, TEACHER),
+    page("/mis-actividades", () => "Actividades", StudentAssignmentsPage, STUDENT),
+    page("/mis-actividades/$assignmentId", () => "Actividad", StudentAssignmentPage, STUDENT),
   ]),
 ]);
 

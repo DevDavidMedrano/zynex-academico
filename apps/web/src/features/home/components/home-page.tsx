@@ -1,9 +1,23 @@
 import { Link, type LinkProps } from "@tanstack/react-router";
-import { ArrowRight, BookOpen, CalendarRange, FileUp, Presentation, School, Settings, Users } from "lucide-react";
+import {
+  ArrowRight,
+  BookOpen,
+  CalendarRange,
+  ClipboardCheck,
+  FileUp,
+  Presentation,
+  School,
+  Settings,
+  Users,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import { Card } from "@/components/ui/card";
 import { useCourses } from "@/features/academic/api/academic-api";
 import { useMe } from "@/features/auth/api/auth-api";
+import {
+  StudentUpcomingDeadlines,
+  TeacherUpcomingDeadlines,
+} from "@/features/coursework/components/upcoming-deadlines";
 import { useInstitution, useTerms } from "@/features/institution/api/institution-api";
 import { useTerminology } from "@/features/institution/lib/use-terminology";
 import { ROLE_LABELS } from "@/lib/labels";
@@ -99,6 +113,12 @@ export function HomePage() {
               description: "Tus clases y listas de alumnos",
               icon: <Users className="size-5" />,
             },
+            {
+              to: "/actividades",
+              label: "Actividades",
+              description: "Crear actividades y revisar entregas",
+              icon: <BookOpen className="size-5" />,
+            },
           ]
         : me.role === "student"
           ? [
@@ -107,6 +127,12 @@ export function HomePage() {
                 label: "Mis materias",
                 description: "Tus materias y docentes",
                 icon: <BookOpen className="size-5" />,
+              },
+              {
+                to: "/mis-actividades",
+                label: "Actividades",
+                description: "Tus tareas y entregas",
+                icon: <ClipboardCheck className="size-5" />,
               },
             ]
           : [];
@@ -155,10 +181,12 @@ export function HomePage() {
         )}
       </Card>
 
+      {me.role === "teacher" && <TeacherUpcomingDeadlines />}
+      {me.role === "student" && <StudentUpcomingDeadlines />}
       {links.length > 0 && <QuickLinks links={links} />}
       {me.role !== "institution_admin" && (
         <p className="text-sm text-muted-foreground">
-          Actividades, calificaciones, exámenes y asistencia estarán disponibles en las próximas versiones.
+          Calificaciones, exámenes y asistencia estarán disponibles en las próximas versiones.
         </p>
       )}
     </div>

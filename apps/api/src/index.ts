@@ -10,6 +10,16 @@ const logger = createLogger(env.LOG_LEVEL);
 const { sql, db } = createDatabase(env.DATABASE_URL);
 
 const app = createApp({ env, logger, db, sql, version: APP_VERSION });
+// Limpieza horaria de subidas sin confirmar (idempotente; un fallo solo se registra).
+const HOUR = 60 * 60 * 1000;
+const purgeTimer = setInterval(() => {
+  app.maintenance
+    .purgeStaleUploads()
+    .then((n) => n > 0 && logger.info({ purged: n }, "Subidas sin confirmar eliminadas"))
+    .catch((err: Error) => logger.error({ errorName: err.name }, "Falló la limpieza de subidas"));
+}, HOUR);
+purgeTimer.unref();
+
 const server = serve({ fetch: app.fetch, port: env.API_PORT }, (info) => {
   logger.info({ port: info.port, version: APP_VERSION }, `API lista en http://localhost:${info.port}/api/v1/health`);
 });

@@ -48,5 +48,18 @@ export function createAcademicModule({ dbContext, guards, audit, ids, directory 
     unenroll: new UnenrollStudentUseCase(deps),
     importRoster: new ImportRosterUseCase(deps, saveCatalog, createCourse),
   });
-  return { router };
+  return {
+    router,
+    /** Lecturas para otros módulos (actividades y entregas). La institución siempre es la de la sesión. */
+    api: {
+      courseViews: (
+        institutionId: string,
+        filter: { teacherId?: string; studentId?: string; courseIds?: readonly string[] },
+      ) => courses.listViews(institutionId, filter),
+      enrolledStudentIds: (institutionId: string, courseId: string) =>
+        courses.listEnrolledStudentIds(institutionId, courseId),
+      isEnrolled: (institutionId: string, courseId: string, studentId: string) =>
+        courses.isEnrolled(institutionId, courseId, studentId),
+    },
+  };
 }

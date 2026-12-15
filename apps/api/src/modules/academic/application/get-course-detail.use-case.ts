@@ -17,7 +17,7 @@ export class GetCourseDetailUseCase {
     const enrolled = course ? await this.d.courses.isEnrolled(actor.institutionId, courseId, actor.userId) : false;
     if (!course || !canViewCourse(actor, course, enrolled)) throw new NotFoundError("Clase no encontrada.");
 
-    const [view] = (await this.d.courses.listViews(actor.institutionId, {})).filter((v) => v.id === courseId);
+    const [view] = await this.d.courses.listViews(actor.institutionId, { courseIds: [courseId] });
     if (!view) throw new NotFoundError("Clase no encontrada.");
     if (!canViewRoster(actor, course)) return { ...view, students: [] };
 

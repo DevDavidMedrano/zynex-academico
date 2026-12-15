@@ -30,5 +30,6 @@ export function createInstitutionsModule({ dbContext, guards, audit, ids }: Inst
     saveTerm: new SaveTermUseCase(deps),
     deleteTerm: new DeleteTermUseCase(deps),
   });
-  return { router, api: { getSettings } };
+  const listTerms = new ListTermsUseCase(repo);
+  return { router, api: { getSettings, listTerms } };
 }

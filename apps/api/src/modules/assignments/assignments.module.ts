@@ -1,0 +1,79 @@
+import type { DbContext } from "../../infrastructure/db/db-context";
+import type { AuthGuards } from "../../presentation/http/auth-guards";
+import type { Actor } from "../../shared/kernel/actor";
+import type { AuditTrail } from "../../shared/kernel/audit-trail";
+import type { Clock } from "../../shared/kernel/clock";
+import type { IdGenerator } from "../../shared/kernel/id-generator";
+import { AssignmentAccess } from "./application/assignment-access";
+import { DeleteAssignmentUseCase } from "./application/delete-assignment.use-case";
+import { GetResourceDownloadUseCase } from "./application/get-resource-download.use-case";
+import { GetTeacherAssignmentUseCase } from "./application/get-teacher-assignment.use-case";
+import { ListTeacherAssignmentsUseCase } from "./application/list-teacher-assignments.use-case";
+import type {
+  AttachmentFiles,
+  CourseAccess,
+  SubmissionActivity,
+  TermAccess,
+} from "./application/ports/collaborators.port";
+import { SaveAssignmentUseCase } from "./application/save-assignment.use-case";
+import { toStudentAssignmentDto } from "./application/to-student-assignment-dto";
+import { DrizzleAssignmentRepository } from "./infrastructure/drizzle-assignment.repository";
+import { createAssignmentsRoutes } from "./presentation/assignments.routes";
+
+export interface AssignmentsModuleDeps {
+  dbContext: DbContext;
+  guards: AuthGuards;
+  audit: AuditTrail;
+  clock: Clock;
+  ids: IdGenerator;
+  courses: CourseAccess;
+  terms: TermAccess;
+  files: AttachmentFiles;
+  activity: SubmissionActivity;
+}
+
+/** Actividades de una clase: creación, publicación (inmediata, programada o borrador), destinatarios y material de apoyo. */
+export function createAssignmentsModule(m: AssignmentsModuleDeps) {
+  const deps = {
+    assignments: new DrizzleAssignmentRepository(m.dbContext),
+    courses: m.courses,
+    terms: m.terms,
+    files: m.files,
+    activity: m.activity,
+    uow: m.dbContext.uow,
+    audit: m.audit,
+    clock: m.clock,
+    ids: m.ids,
+  };
+  const access = new AssignmentAccess(deps);
+  const router = createAssignmentsRoutes({
+    guards: m.guards,
+    list: new ListTeacherAssignmentsUseCase(deps),
+    get: new GetTeacherAssignmentUseCase(deps, access),
+    save: new SaveAssignmentUseCase(deps, access),
+    remove: new DeleteAssignmentUseCase(deps, access),
+    download: new GetResourceDownloadUseCase(deps, access),
+  });
+  return {
+    router,
+    /** Para el módulo de entregas: autorización y lectura de actividades. */
+    api: {
+      forTeacher: (actor: Actor, id: string) => access.forTeacher(actor, id),
+      listForStudent: (actor: Actor, courseId?: string) => access.listForStudent(actor, courseId),
+      recipientIds: (institutionId: string, assignmentId: string) =>
+        access.recipientIdsById(institutionId, assignmentId),
+      /** Actividad para el alumno con su vista permitida (incluye el material de apoyo). */
+      forStudent: async (actor: Actor, id: string) => {
+        const { assignment, course } = await access.forStudent(actor, id);
+        const fileIds = (await deps.assignments.fileIds(actor.institutionId, [id])).get(id) ?? [];
+        const info = await deps.files.infoByIds(actor.institutionId, fileIds);
+        const view = toStudentAssignmentDto(
+          assignment,
+          course,
+          fileIds.flatMap((f) => info.get(f) ?? []),
+        );
+        return { assignment, course, view };
+      },
+    },
+  };
+}

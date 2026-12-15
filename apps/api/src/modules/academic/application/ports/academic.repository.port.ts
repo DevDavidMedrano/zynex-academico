@@ -19,6 +19,7 @@ export interface CourseView {
 export interface CourseFilter {
   teacherId?: string;
   studentId?: string;
+  courseIds?: readonly string[];
 }
 
 export interface CourseRepository {

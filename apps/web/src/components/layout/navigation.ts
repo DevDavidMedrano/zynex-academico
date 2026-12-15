@@ -45,7 +45,7 @@ export const NAV_BY_ROLE: Record<Role, NavItem[]> = {
   teacher: [
     home,
     { label: (t) => `Mis ${t.groups.toLowerCase()}`, icon: Users, to: "/mis-grupos" },
-    soon("Actividades", BookOpen),
+    { label: () => "Actividades", icon: BookOpen, to: "/actividades" },
     soon("Exámenes", GraduationCap),
     soon("Evaluaciones", ClipboardCheck),
     soon("Calificaciones", Star),
@@ -57,7 +57,7 @@ export const NAV_BY_ROLE: Record<Role, NavItem[]> = {
   student: [
     home,
     { label: () => "Mis materias", icon: BookOpen, to: "/mis-materias" },
-    soon("Actividades", ClipboardCheck),
+    { label: () => "Actividades", icon: ClipboardCheck, to: "/mis-actividades" },
     soon("Exámenes", GraduationCap),
     soon("Calificaciones", Star),
     soon("Asistencia", UserCheck),

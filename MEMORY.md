@@ -76,12 +76,38 @@ Actualiza este archivo al terminar cada tarea relevante (decisión nueva, cambio
   borra una escuela ajena). Se comprobó inyectando un fallo de permisos: la prueba lo detecta.
 - **2026-12-15 — Seed** con los datos de la beta: ADMIN-001, DOC-0142 Laura, DOC-0157 Roberto, ZX-2026-0001…0010, clases m1–m4.
   Contraseña de desarrollo en `SEED_PASSWORD` (.env.example).
+- **2026-12-15 — Fase 2 (decisiones del usuario).** Se aprueba `@aws-sdk/client-s3` + `@aws-sdk/s3-request-presigner`.
+  Equipos: **después** (Fase 2 solo «todo el grupo» o «alumnos específicos»). Al solicitar corrección **se conserva la nota
+  anterior** (marcada «en corrección») hasta calificar la nueva versión (la beta la borraba).
+- **2026-12-15 — Fase 2 (valores por defecto del director).** No se borra ni se cambia de grupo una actividad con entregas;
+  publicación programada calculada por hora (sin pg-boss por ahora); 23:59 en la zona de la institución; abrir una entrega no
+  cambia su estado (la revisión empieza al calificar, Fase 3); folio por institución y año `ZX-AAAA-NNNNNN`; la penalización
+  por tardía se aplica al calificar (Fase 3). Especificación de la beta: informe del experto-dominio (44 casos de prueba).
+- **2026-12-15 — Fase 2: archivos.** Subida directa con URL PUT firmada 5 min a una llave temporal
+  `<inst>/incoming/<id>`; `confirm` verifica tamaño real y firma del tipo (primeros 512 bytes) y **copia a la llave final**
+  `<inst>/<año>/<id>` (la URL vigente ya no puede reemplazar el contenido). Tipo MIME decidido por el servidor por la
+  extensión; `Content-Disposition: attachment` va **firmado en el PUT** porque SeaweedFS ignora `response-*` y el REPLACE
+  de metadatos al copiar (comprobado). Nombres sin caracteres de control ni bidi. Límites por usuario en PostgreSQL
+  (`rate_limits`, `PostgresRateLimiter`): 30 subidas/min, 20 pendientes, 5 envíos/min por actividad. Limpieza horaria de
+  subidas sin confirmar (>1 h) con `setInterval` en `index.ts` (pasar a pg-boss).
+- **2026-12-15 — Fase 2: entregas.** El envío bloquea la fila de la entrega (`lockOrCreate`, `SELECT … FOR UPDATE`):
+  envíos simultáneos e `Idempotency-Key` repetida devuelven el mismo comprobante. Transiciones en el dominio
+  (`withNewVersion`, `withoutExemption`). El docente nunca ve borradores (404). No se puede quitar de los destinatarios a
+  quien ya entregó; editar puntos/evaluación/clase se bloquea solo con versiones enviadas; borrar, con cualquier entrega.
+  La vista del alumno usa una lista explícita de campos (`toStudentAssignmentDto`).
+- **Excepción registrada (Fase 2):** las listas de actividades y el roster no están paginados (volumen de una clase);
+  revisar al crecer. `GradeCell` usa valores EX/SC/NE en el contrato (el arquitecto sugiere `exempt/ungraded/missing`).
+- **Pendientes Fase 2:** limpiar archivos `ready` que nunca se adjuntaron o se quitaron de una actividad; antivirus para
+  ZIP/Office; en producción, identidad S3 de la API solo con lectura/escritura/borrado del bucket (hoy `Admin` en dev) y
+  almacenamiento en un dominio distinto al de la app.
 - **Pendientes de seguridad (revisión Fase 1, bajos):** llaves foráneas compuestas `(institution_id, id)` en courses/enrollments y
   ADR de RLS (§14.3); `SELECT … FOR UPDATE` al quitar el último admin (carrera); no enviar el número de empleado del docente al
   alumno; retención de bitácora y limpieza de sesiones vencidas; sesión más corta para alumnos si el cliente lo pide; hashes de la
   importación fuera de la transacción.
-- **Pendiente R7 (antes del módulo de calificación):** ADR sobre la representación exacta de notas (centésimas enteras o
-  decimal) para no acumular redondeos en coma flotante; convertir solo al mostrar.
+- **2026-12-15 — R7 resuelto: ADR 0003** (`docs/adr/0003-representacion-de-calificaciones.md`). Se guardan los puntos de la
+  actividad en `numeric(7,3)`, nunca la nota convertida; en el dominio, milésimas enteras (`shared/kernel/decimal.ts`:
+  `toMilli`, `fromMilli`, `milliToDecimalString`); derivados (normalizar, promedios) sin redondeo intermedio y sin guardarse;
+  un único `roundForDisplay` al mostrar. `grading.convertScale`/`normalizeScore` ya no redondean.
 - **2026-12-15 — Permisos de instalación (pnpm 12).** Solo `esbuild` puede ejecutar scripts (`allowBuilds`); se rechazó la
   instalación de «skills» que pedía `@tanstack/react-router`.
 
@@ -112,7 +138,23 @@ Actualiza este archivo al terminar cada tarea relevante (decisión nueva, cambio
   API con curl; pantallas en navegador a 360/390/1440 px sin desplazamiento horizontal.
 - Sin probar con clic real: importación aplicada, inscribir/dar de baja y cambiar docente desde la web, guardar configuración
   (sí probados por API).
-- Siguiente: **Fase 2 — actividades y entregas** (assignments, submissions, archivos en S3). Antes: ADR R7 de decimales.
+- Fase 1 en commit 5b51f52 (rama `feat/fase-1-acceso`).
+
+## Estado (2026-12-15) — Fase 2 terminada (rama `feat/fase-2-actividades`, sin commit)
+
+- API: módulos `files` (subida firmada, verificación, descarga temporal, limpieza), `assignments` (crear, editar,
+  programar, borrador, destinatarios, material de apoyo) y `submissions` (borrador, envío con folio, versiones, intentos,
+  tardías, corrección con nuevo plazo, exentos). Migraciones 0004 (coursework) y 0005 (rate_limits). ADR 0003 aplicado.
+- Web (`features/coursework`): docente `/actividades` (lista, creador/editor, detalle con tabla por alumno, revisión
+  `/entregas/$id` con solicitud de corrección); alumno `/mis-actividades` (pestañas por estado, detalle con entrega,
+  comprobante imprimible); «Próximas fechas límite» en Inicio. Fechas en la zona de la institución.
+- Revisiones: arquitecto (sin bloqueantes; aplicados 1–5 y 7) y seguridad (sin críticos; aplicados los dos altos, los
+  medios y los bajos 5, 6, 7, 9). Verificado: lint, typecheck, depcruise (201 módulos), 56 pruebas, build; subida real
+  desde el navegador (CORS + cabeceras firmadas) y pantallas a 390/1440 px sin desplazamiento horizontal.
+- Datos de prueba que quedan: actividad «PRUEBA UI entrega» (Matemáticas A, 2 versiones de ZX-2026-0001; no se puede borrar).
+- Sin probar en navegador: impresión del comprobante, flujo completo de revisión/corrección con clic (sí por API).
+- Siguiente: **Fase 3 — calificación** (rúbricas y plantillas, notas en borrador, publicación en lote, penalización por
+  tardía, ponderación por categoría, bandeja «Evaluaciones», calendario).
 
 ## Pendientes de decidir (con el cliente)
 

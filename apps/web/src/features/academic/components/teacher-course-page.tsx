@@ -1,5 +1,5 @@
 import { getRouteApi, Link } from "@tanstack/react-router";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, BookOpen, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
@@ -31,6 +31,20 @@ export function TeacherCoursePage() {
           <PageHeader
             title={`${course.data.subject.name} · ${course.data.group.name}`}
             description={`${t.group} ${course.data.group.name}`}
+            actions={
+              <>
+                <Button asChild variant="outline">
+                  <Link to="/actividades" search={{ courseId }}>
+                    <BookOpen aria-hidden="true" /> Actividades de la clase
+                  </Link>
+                </Button>
+                <Button asChild>
+                  <Link to="/actividades/nueva" search={{ courseId }}>
+                    <Plus aria-hidden="true" /> Nueva actividad
+                  </Link>
+                </Button>
+              </>
+            }
           />
           <Card className="grid gap-4">
             <div>
