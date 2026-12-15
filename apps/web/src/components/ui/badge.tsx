@@ -9,9 +9,9 @@ const badgeVariants = cva(
     variants: {
       tone: {
         neutral: "bg-muted text-foreground",
-        success: "bg-success-soft text-[#15803d]",
-        pending: "bg-pending-soft text-[#9a4a04]",
-        danger: "bg-destructive-soft text-[#b91c1c]",
+        success: "bg-success-soft text-success-strong",
+        pending: "bg-pending-soft text-pending-strong",
+        danger: "bg-destructive-soft text-destructive-strong",
       },
     },
     defaultVariants: { tone: "neutral" },

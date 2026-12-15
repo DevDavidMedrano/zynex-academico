@@ -27,6 +27,18 @@ const EnvSchema = z.object({
   S3_ACCESS_KEY: z.string().min(1),
   S3_SECRET_KEY: z.string().min(8),
   S3_BUCKET: z.string().min(3),
+  BETTER_AUTH_SECRET: z.string().min(32, "Debe tener al menos 32 caracteres."),
+  BETTER_AUTH_URL: z.url(),
+  /** IPs de proxies de confianza separadas por comas (vacío en desarrollo). Solo de ellas se acepta X-Real-IP. */
+  TRUSTED_PROXIES: z
+    .string()
+    .default("")
+    .transform((v) =>
+      v
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean),
+    ),
 });
 
 export type Env = z.infer<typeof EnvSchema>;

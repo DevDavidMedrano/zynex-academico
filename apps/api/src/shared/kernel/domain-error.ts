@@ -15,25 +15,25 @@ export abstract class DomainError extends Error {
 }
 
 export class ValidationError extends DomainError {
-  readonly code = "VALIDATION_FAILED";
+  readonly code: string = "VALIDATION_FAILED";
 }
 
 export class NotFoundError extends DomainError {
-  readonly code = "NOT_FOUND";
+  readonly code: string = "NOT_FOUND";
 }
 
 export class ForbiddenError extends DomainError {
-  readonly code = "FORBIDDEN";
+  readonly code: string = "FORBIDDEN";
 }
 
 export class ConflictError extends DomainError {
-  readonly code = "CONFLICT";
+  readonly code: string = "CONFLICT";
 }
 
 export class UnauthorizedError extends DomainError {
-  readonly code = "UNAUTHORIZED";
+  readonly code: string = "UNAUTHORIZED";
 }
 
 export class RateLimitedError extends DomainError {
-  readonly code = "RATE_LIMITED";
+  readonly code: string = "RATE_LIMITED";
 }

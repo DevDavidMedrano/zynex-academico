@@ -58,7 +58,7 @@ export function SystemStatusPage() {
   const apiDown = health.isError;
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-extrabold">Estado del sistema</h1>
@@ -84,7 +84,7 @@ export function SystemStatusPage() {
         </div>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-[1.3fr_1fr]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1.3fr_1fr]">
         <Card>
           <CardTitle>Servicios</CardTitle>
           <CardDescription className="mb-4">Se actualiza cada 15 segundos.</CardDescription>

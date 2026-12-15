@@ -26,10 +26,13 @@
 
   --color-success: #16a34a;
   --color-success-soft: #dcfce7;
+  --color-success-strong: #15803d;
   --color-pending: #ea7a0b;
   --color-pending-soft: #ffedd5;
+  --color-pending-strong: #9a4a04;
   --color-destructive: #dc2626;
   --color-destructive-soft: #fee2e2;
+  --color-destructive-strong: #b91c1c;
 
   --radius-lg: 0.75rem;
   --radius-md: 0.625rem;
@@ -44,5 +47,21 @@
   }
   :focus-visible {
     @apply outline-3 outline-offset-2 outline-ring;
+  }
+}
+
+/* Impresión de credenciales: solo se imprime el área marcada con data-print-area. */
+@media print {
+  body:has([data-print-area]) * {
+    visibility: hidden;
+  }
+  body:has([data-print-area]) [data-print-area],
+  body:has([data-print-area]) [data-print-area] * {
+    visibility: visible;
+  }
+  body:has([data-print-area]) [data-print-area] {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100%;
   }
 }

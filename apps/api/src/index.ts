@@ -7,9 +7,9 @@ import { createLogger } from "./infrastructure/logger/logger";
 
 const env = readEnv();
 const logger = createLogger(env.LOG_LEVEL);
-const { sql } = createDatabase(env.DATABASE_URL);
+const { sql, db } = createDatabase(env.DATABASE_URL);
 
-const app = createApp({ env, logger, sql, version: APP_VERSION });
+const app = createApp({ env, logger, db, sql, version: APP_VERSION });
 const server = serve({ fetch: app.fetch, port: env.API_PORT }, (info) => {
   logger.info({ port: info.port, version: APP_VERSION }, `API lista en http://localhost:${info.port}/api/v1/health`);
 });

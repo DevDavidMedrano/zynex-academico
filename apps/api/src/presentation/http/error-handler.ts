@@ -31,6 +31,20 @@ const body = (code: string, message: string, details?: unknown): ApiError => ({
   error: details === undefined ? { code, message } : { code, message, details },
 });
 
+/**
+ * Código SQLSTATE de PostgreSQL de un error de base de datos (Drizzle lo envuelve en `cause`), sin depender del driver.
+ * 23505 = violación de unicidad: ocurre cuando dos peticiones simultáneas pasan la validación previa del caso de uso.
+ */
+function sqlState(err: unknown): string | undefined {
+  let current: unknown = err;
+  for (let depth = 0; current && typeof current === "object" && depth < 3; depth++) {
+    const code = (current as { code?: unknown }).code;
+    if (typeof code === "string" && /^[0-9A-Z]{5}$/.test(code)) return code;
+    current = (current as { cause?: unknown }).cause;
+  }
+  return undefined;
+}
+
 /** Único lugar donde los errores se traducen a HTTP. Nunca se exponen stack traces. */
 export function createErrorHandler(logger: Logger) {
   return (err: Error, c: Context) => {
@@ -40,7 +54,21 @@ export function createErrorHandler(logger: Logger) {
     if (err instanceof HTTPException) {
       return c.json(body("HTTP_ERROR", err.message || "Solicitud no válida."), err.status);
     }
-    logger.error({ err, requestId: c.get("requestId"), path: c.req.path }, "Error no controlado");
+    const state = sqlState(err);
+    if (state === "23505") {
+      return c.json(body("CONFLICT", "El registro ya existe. Actualiza la página e inténtalo de nuevo."), 409);
+    }
+    // Sin el mensaje ni los parámetros de la consulta: pueden contener nombres, matrículas o hashes (datos de menores).
+    logger.error(
+      {
+        errorName: err.name,
+        sqlState: state,
+        requestId: c.get("requestId"),
+        path: c.req.path,
+        stack: state ? undefined : err.stack,
+      },
+      "Error no controlado",
+    );
     return c.json(body("INTERNAL_ERROR", "Ocurrió un error inesperado. Intenta de nuevo."), 500);
   };
 }

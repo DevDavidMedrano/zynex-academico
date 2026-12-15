@@ -1,39 +1,54 @@
-import { Link, Outlet } from "@tanstack/react-router";
-import {
-  BarChart3,
-  BookOpen,
-  CalendarDays,
-  ClipboardCheck,
-  GraduationCap,
-  Home,
-  Menu,
-  MessageSquare,
-  Settings,
-  Star,
-  UserCheck,
-  Users,
-  X,
-} from "lucide-react";
-import { useState } from "react";
+import { Link, Outlet, useMatches } from "@tanstack/react-router";
+import { Menu, UserRound, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { useMe } from "@/features/auth/api/auth-api";
+import { Brand } from "@/features/auth/components/brand";
+import { SignOutButton } from "@/features/auth/components/sign-out-button";
+import { useInstitution } from "@/features/institution/api/institution-api";
+import { getTerminology } from "@/features/institution/lib/terminology";
+import { ROLE_LABELS } from "@/lib/labels";
 import { cn } from "@/lib/utils";
+import { NAV_BY_ROLE } from "./navigation";
 
-/** Menú del docente según la beta. Las secciones se habilitan en la fase indicada. */
-const NAV = [
-  { label: "Inicio", icon: Home, to: "/", phase: 0 },
-  { label: "Mis grupos", icon: Users, phase: 1 },
-  { label: "Actividades", icon: BookOpen, phase: 2 },
-  { label: "Exámenes", icon: GraduationCap, phase: 4 },
-  { label: "Evaluaciones", icon: ClipboardCheck, phase: 3 },
-  { label: "Calificaciones", icon: Star, phase: 3 },
-  { label: "Asistencia", icon: UserCheck, phase: 5 },
-  { label: "Calendario", icon: CalendarDays, phase: 5 },
-  { label: "Reportes", icon: BarChart3, phase: 5 },
-  { label: "Avisos y mensajes", icon: MessageSquare, phase: 5 },
-  { label: "Configuración", icon: Settings, phase: 1 },
-] as const;
+const linkClass =
+  "flex items-center gap-2.5 rounded-md px-3 py-2.5 font-medium text-sidebar-foreground hover:bg-sidebar-muted hover:text-white";
+const activeLink = { className: "!bg-primary !text-primary-foreground font-bold" } as const;
 
 export function AppShell() {
   const [open, setOpen] = useState(false);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const openRef = useRef<HTMLButtonElement>(null);
+  const me = useMe().data;
+  const institution = useInstitution().data;
+  const t = getTerminology(institution);
+  const matches = useMatches();
+  const title =
+    [...matches]
+      .reverse()
+      .find((m) => m.staticData.title)
+      ?.staticData.title?.(t) ?? "";
+
+  useEffect(() => {
+    document.title = title ? `${title} · ZYNEX Académico` : "ZYNEX Académico";
+  }, [title]);
+
+  // Menú móvil: el foco entra al abrir (cuando el panel ya es visible), Escape cierra y el foco vuelve al botón.
+  useEffect(() => {
+    if (!open) return;
+    const frame = requestAnimationFrame(() => closeRef.current?.focus());
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setOpen(false);
+      openRef.current?.focus();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  const nav = me ? NAV_BY_ROLE[me.role] : [];
 
   return (
     <div className="min-h-screen md:grid md:grid-cols-[250px_1fr]">
@@ -45,23 +60,20 @@ export function AppShell() {
       </a>
 
       <aside
+        id="menu-principal"
         aria-label="Menú principal"
         className={cn(
-          "fixed inset-y-0 left-0 z-40 flex w-64 flex-col bg-sidebar px-3.5 py-5 text-white transition-transform md:sticky md:top-0 md:h-screen md:w-auto md:translate-x-0",
-          open ? "translate-x-0" : "-translate-x-full",
+          "fixed inset-y-0 left-0 z-40 flex w-64 flex-col bg-sidebar px-3.5 py-5 text-white transition-transform md:visible md:sticky md:top-0 md:h-screen md:w-auto md:translate-x-0",
+          // Cerrado en móvil también sale del orden de tabulación (invisible).
+          open ? "visible translate-x-0" : "invisible -translate-x-full",
         )}
       >
         <div className="flex items-center justify-between px-2 pb-5">
-          <Link to="/" className="flex items-center gap-2.5" onClick={() => setOpen(false)}>
-            <img src="/logo-zynex.jpeg" alt="" className="size-10 rounded-md object-cover" />
-            <span className="leading-tight">
-              <span className="block text-lg font-extrabold tracking-[0.12em]">
-                ZYNE<span className="text-primary">X</span>
-              </span>
-              <span className="block text-[0.7rem] tracking-[0.14em] text-sidebar-foreground/70">ACADÉMICO · v1.0</span>
-            </span>
+          <Link to="/" onClick={() => setOpen(false)} aria-label="ZYNEX Académico, ir al inicio">
+            <Brand />
           </Link>
           <button
+            ref={closeRef}
             type="button"
             className="rounded-md p-1.5 md:hidden"
             onClick={() => setOpen(false)}
@@ -71,43 +83,63 @@ export function AppShell() {
           </button>
         </div>
 
-        <nav className="grid gap-1 overflow-y-auto">
-          {NAV.map(({ label, icon: Icon, phase, ...rest }) =>
-            "to" in rest ? (
+        <nav aria-label="Secciones" className="-mx-1 grid gap-1 overflow-y-auto px-1">
+          {nav.map(({ label, icon: Icon, to, exact }) =>
+            to ? (
               <Link
-                key={label}
-                to={rest.to}
+                key={label(t)}
+                to={to}
                 onClick={() => setOpen(false)}
-                className="flex items-center gap-2.5 rounded-md px-3 py-2.5 font-medium text-sidebar-foreground hover:bg-sidebar-muted hover:text-white"
-                activeProps={{ className: "!bg-primary !text-primary-foreground font-bold", "aria-current": "page" }}
-                activeOptions={{ exact: true }}
+                className={linkClass}
+                activeProps={activeLink}
+                activeOptions={{ exact: exact ?? false }}
               >
                 <Icon className="size-4" aria-hidden="true" />
-                {label}
+                {label(t)}
               </Link>
             ) : (
               <span
-                key={label}
-                className="flex items-center gap-2.5 rounded-md px-3 py-2.5 text-sidebar-foreground/45"
-                title={`Disponible en la fase ${phase}`}
+                key={label(t)}
+                className="flex items-center gap-2.5 rounded-md px-3 py-1.5 text-sidebar-foreground/60"
               >
-                <Icon className="size-4" aria-hidden="true" />
-                {label}
-                <span className="ml-auto rounded bg-sidebar-muted px-1.5 text-[0.65rem] font-bold">F{phase}</span>
+                <Icon className="size-4 shrink-0" aria-hidden="true" />
+                <span className="min-w-0 leading-tight">
+                  {label(t)}
+                  <span className="block text-[0.7rem] font-semibold">Próximamente</span>
+                </span>
               </span>
             ),
           )}
         </nav>
 
-        <p className="mt-auto border-t border-white/10 px-2 pt-3 text-xs text-sidebar-foreground/60">
-          Entorno de desarrollo · datos ficticios
-        </p>
+        {me && (
+          <div className="mt-auto grid gap-2 border-t border-white/10 pt-3">
+            <Link
+              to="/perfil"
+              onClick={() => setOpen(false)}
+              className={cn(linkClass, "items-start")}
+              activeProps={activeLink}
+            >
+              <UserRound className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              <span className="min-w-0">
+                <span className="block truncate font-semibold">{me.fullName}</span>
+                <span className="block text-xs opacity-80">{ROLE_LABELS[me.role]} · Mi perfil</span>
+              </span>
+            </Link>
+            <SignOutButton
+              variant="ghost"
+              size="sm"
+              className="justify-start text-sidebar-foreground hover:bg-sidebar-muted hover:text-white"
+            />
+          </div>
+        )}
       </aside>
 
       {open && (
         <button
           type="button"
           aria-label="Cerrar menú"
+          tabIndex={-1}
           className="fixed inset-0 z-30 bg-black/40 md:hidden"
           onClick={() => setOpen(false)}
         />
@@ -116,15 +148,24 @@ export function AppShell() {
       <div className="min-w-0">
         <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border bg-card px-4 py-3.5 md:px-7">
           <button
+            ref={openRef}
             type="button"
-            className="grid size-10 place-items-center rounded-md border border-border md:hidden"
+            className="grid size-10 shrink-0 place-items-center rounded-md border border-border md:hidden"
             onClick={() => setOpen(true)}
             aria-label="Abrir menú"
+            aria-expanded={open}
+            aria-controls="menu-principal"
           >
             <Menu className="size-5" aria-hidden="true" />
           </button>
-          <span className="text-sm text-muted-foreground">
-            Colegio Demo Zynex / <b className="text-foreground">Inicio</b>
+          <span className="min-w-0 truncate text-sm text-muted-foreground">
+            {institution?.name ?? "ZYNEX Académico"}
+            {title && (
+              <>
+                {" / "}
+                <b className="text-foreground">{title}</b>
+              </>
+            )}
           </span>
         </header>
         <main id="contenido" tabIndex={-1} className="mx-auto max-w-6xl px-4 py-6 md:px-7 md:py-7">

@@ -15,6 +15,20 @@
       "when": 1797366170109,
       "tag": "0001_education_level_english",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797366622772,
+      "tag": "0002_fase1_identity_academic",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797367865473,
+      "tag": "0003_attempt_throttles",
+      "breakpoints": true
     }
   ]
 }

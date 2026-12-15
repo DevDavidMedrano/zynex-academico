@@ -48,7 +48,38 @@ Actualiza este archivo al terminar cada tarea relevante (decisión nueva, cambio
   `index.ts`). Se corrigió y se comprobó inyectando cada violación: todas se detectan. Convención de módulos:
   `<feature>.module.ts` con `create<Feature>Module` (solo `app.ts` lo importa), `createRouter()` para todos los routers,
   interfaz `Logger` en el kernel, errores 401/429 en el kernel, niveles educativos guardados en inglés (migración 0001).
-- **Pendiente R2 (Fase 1):** puerto `UnitOfWork` + `DrizzleUnitOfWork` antes del primer caso de uso con escritura.
+- **2026-12-15 — R2 resuelto: UnitOfWork** en el kernel; implementación `createDbContext` (infrastructure/db/db-context.ts) con
+  AsyncLocalStorage: dentro de `uow.run()` todos los repositorios usan la misma transacción vía `ctx.executor()`.
+- **2026-12-15 — Fase 1: acceso.** Better Auth 1.7 + plugin `username` (validador propio: las matrículas llevan guiones).
+  Tablas `users/sessions/accounts/verifications` compartidas con Better Auth; correo interno `<matricula>@<institutionId>.zynex.invalid`.
+  Matrícula única global, comparada en minúsculas (`displayUsername` conserva la captura). Solo se montan
+  `/api/auth/sign-in/username`, `/sign-out` (cuerpo `{}` obligatorio) y `/get-session`: el resto de Better Auth saltaría reglas y bitácora.
+  Altas, restablecimiento y cambio de contraseña pasan por nuestros casos de uso (hash con `better-auth/crypto`).
+  Contraseña temporal legible (CSPRNG) que se muestra una sola vez; `mustChangePassword` → 403 `PASSWORD_CHANGE_REQUIRED`.
+  Desactivar/restablecer cierra sesiones; cuenta inactiva → 403 al iniciar sesión. Siempre queda ≥1 admin activo.
+- **2026-12-15 — Límite de intentos (revisión de seguridad).** Dos capas: por IP 60/min en Better Auth (alto: un salón comparte
+  IP pública) y **bloqueo por cuenta** en PostgreSQL (`attempt_throttles`, regla `afterFailure`: 5 fallos → 1 min, 10+ → 15 min),
+  también en `/me/password`. La IP la pone `sign-in.handler.ts` desde el socket (cabecera interna `x-zynex-client-ip`); nunca se
+  confía en `X-Forwarded-For` del cliente. En producción: `TRUSTED_PROXIES` = IP del nginx, que debe **sobrescribir** `X-Real-IP`.
+- **2026-12-15 — Endurecimiento HTTP.** `originGuard` propio (toda mutación exige `Origin` = `WEB_ORIGIN`; `hono/csrf` no cubre
+  JSON), cuerpo máx. 64 KB (5 MB en `/imports`), `Cache-Control: no-store` en `/api/*`, ids solo UUID (422), unicidad 23505 → 409,
+  logs de errores sin mensaje ni parámetros SQL. Cookies `Secure` si `BETTER_AUTH_URL` es https. `rememberMe: false` por defecto
+  (computadoras compartidas). Cambiar la contraseña cierra las demás sesiones. Importación de usuarios máx. 500 filas.
+- **2026-12-15 — Escala de la institución:** mínimo y umbral en `numeric(6,3)`; `convertThreshold` exacto (65.25 ↔ 6.525),
+  sin el redondeo a 2 decimales de la beta. La asistencia (%) no se convierte. Ojo: `grading.convertScale` redondea a 2;
+  revisarlo con el ADR R7.
+- **2026-12-15 — Estructura académica:** clase = materia × grupo × docente (única por materia y grupo); inscripción por clase es la
+  única fuente de permisos del alumno. Docente ve solo sus clases; alumno las suyas sin la lista de compañeros; acceso ajeno → 404.
+- **2026-12-15 — Importación CSV** (`POST /api/v1/imports`): el navegador convierte el archivo en filas; el servidor valida todo y
+  aplica todo o nada; `dryRun` = vista previa; reimportar no duplica (omitidos). Excel → «Guardar como CSV UTF-8».
+- **2026-12-15 — Pruebas de autorización** en `apps/api/src/authorization.int.test.ts` (necesita PostgreSQL con el seed; crea y
+  borra una escuela ajena). Se comprobó inyectando un fallo de permisos: la prueba lo detecta.
+- **2026-12-15 — Seed** con los datos de la beta: ADMIN-001, DOC-0142 Laura, DOC-0157 Roberto, ZX-2026-0001…0010, clases m1–m4.
+  Contraseña de desarrollo en `SEED_PASSWORD` (.env.example).
+- **Pendientes de seguridad (revisión Fase 1, bajos):** llaves foráneas compuestas `(institution_id, id)` en courses/enrollments y
+  ADR de RLS (§14.3); `SELECT … FOR UPDATE` al quitar el último admin (carrera); no enviar el número de empleado del docente al
+  alumno; retención de bitácora y limpieza de sesiones vencidas; sesión más corta para alumnos si el cliente lo pide; hashes de la
+  importación fuera de la transacción.
 - **Pendiente R7 (antes del módulo de calificación):** ADR sobre la representación exacta de notas (centésimas enteras o
   decimal) para no acumular redondeos en coma flotante; convertir solo al mostrar.
 - **2026-12-15 — Permisos de instalación (pnpm 12).** Solo `esbuild` puede ejecutar scripts (`allowBuilds`); se rechazó la
@@ -65,10 +96,29 @@ Actualiza este archivo al terminar cada tarea relevante (decisión nueva, cambio
   menú del docente (secciones marcadas con su fase) y pantalla «Estado del sistema».
 - Verificado: lint, typecheck, depcruise (y una violación de prueba detectada), 4 pruebas, build, endpoints con curl,
   estado degradado al apagar el almacenamiento, navegador a 1440 px y 390 px sin desplazamiento horizontal.
-- Siguiente: **Fase 1 — acceso y escuela** (Better Auth con matrícula, roles, configuración institucional, panel admin con
-  importación CSV). Las tablas de la Fase 1 llevan `institution_id`.
+- Fase 0 en commit cc76c85 (rama `feat/fase-0-base`).
+
+## Estado (2026-12-15) — Fase 1 terminada (rama `feat/fase-1-acceso`, sin commit)
+
+- API: módulos `identity` (Better Auth, usuarios, contraseñas, bloqueo por cuenta), `institutions` (configuración y periodos) y
+  `academic` (grupos, materias, clases, inscripciones, importación). Migraciones 0002 (identidad y estructura académica) y 0003
+  (`attempt_throttles`). Seed con los datos de la beta.
+- Web: inicio de sesión, cambio de contraseña obligatorio, menús por rol, panel admin (usuarios, grupos y materias, clases,
+  importación CSV con plantillas y vista previa, configuración y periodos), «Mis grupos» del docente y «Mis materias» del alumno.
+  Terminología según el nivel (`features/institution/lib/terminology.ts`). Componentes propios: diálogo nativo, confirmación, tabla.
+- Revisiones: arquitecto-clean (sin bloqueantes; aplicadas las recomendaciones 1–8 y 11) y revisor-seguridad (sin críticos;
+  aplicados A1, A2, M1, M2, M4, M5, B1, B2, B3, B7, B8; los bajos restantes están en «Pendientes de seguridad»).
+- Verificado: lint, typecheck, depcruise (138 módulos), 20 pruebas (unitarias + integración de autorización y seguridad), build;
+  API con curl; pantallas en navegador a 360/390/1440 px sin desplazamiento horizontal.
+- Sin probar con clic real: importación aplicada, inscribir/dar de baja y cambiar docente desde la web, guardar configuración
+  (sí probados por API).
+- Siguiente: **Fase 2 — actividades y entregas** (assignments, submissions, archivos en S3). Antes: ADR R7 de decimales.
 
 ## Pendientes de decidir (con el cliente)
+
+- ¿Grupo base del alumno (atajo para inscribir en bloque)? ¿Co-docencia (dos docentes en una clase)? Hoy: no.
+- Apertura y cierre de periodos con permisos (lo pide la propuesta); hoy solo nombre, fechas sin traslape y periodo actual.
+- Logotipo, colores y zona horaria por institución (la zona ya existe en la tabla; falta en la interfaz).
 
 - Modelo de despliegue y proveedor (VPS, nube) y dominio.
 - Límites de archivos por institución, retención de datos y aviso de privacidad.
@@ -76,6 +126,8 @@ Actualiza este archivo al terminar cada tarea relevante (decisión nueva, cambio
 
 ## Trampas conocidas
 
+- Git Bash en Windows manda los acentos de los argumentos de curl en Latin-1: para probar la API con acentos usar
+  `--data-binary @archivo.json` escrito con Node.
 - Windows: la política de ejecución bloquea los `.ps1`; usar `npm.cmd` / `pnpm` (instalado globalmente).
 - Windows: al detener `pnpm dev`, a veces queda vivo un proceso de Vite o de la API ocupando 5180/3080. Revisar con
   `netstat -ano | grep -E ":(3080|5180) .*LISTEN"` y cerrar ese PID antes de volver a levantar.
