@@ -19,6 +19,14 @@ export type LatePolicy = "allow" | "block" | "penalize";
 export type SubmissionMode = "files" | "text" | "links" | "in_person";
 export type Evaluation = "numeric" | "qualitative" | "rubric" | "quiz";
 
+/** Criterio de rúbrica de la actividad (puntos en milésimas). */
+export interface AssignmentCriterion {
+  id: string;
+  name: string;
+  description: string;
+  maxMilli: number;
+}
+
 export interface Assignment {
   id: string;
   institutionId: string;
@@ -42,6 +50,8 @@ export interface Assignment {
   evaluation: Evaluation;
   /** Milésimas (ADR 0003). */
   maxPointsMilli: number;
+  /** Solo con `evaluation = rubric`; entonces `maxPointsMilli` es la suma de sus máximos. */
+  rubric: AssignmentCriterion[] | null;
   links: { title: string; url: string }[];
   createdBy: string;
   createdAt: Date;
@@ -85,6 +95,15 @@ export function assertValidAssignment(a: Assignment, now: Date, previous: Pick<A
   }
   if (a.latePolicy === "penalize" && (a.latePenaltyPct < 1 || a.latePenaltyPct > 100)) {
     fail("La penalización debe estar entre 1 y 100 %.");
+  }
+  if (a.evaluation === "rubric") {
+    const criteria = a.rubric ?? [];
+    if (criteria.length === 0) fail("La rúbrica necesita al menos un criterio.");
+    if (criteria.some((c) => !c.name.trim())) fail("Todos los criterios de la rúbrica necesitan nombre.");
+    if (criteria.some((c) => c.maxMilli <= 0)) fail("El máximo de cada criterio debe ser mayor que 0.");
+    if (criteria.reduce((s, c) => s + c.maxMilli, 0) !== a.maxPointsMilli) {
+      fail("El puntaje máximo debe ser la suma de los criterios.");
+    }
   }
   if (a.maxPointsMilli <= 0 || a.maxPointsMilli > 1_000_000) fail("Los puntos máximos deben estar entre 0.001 y 1000.");
 }

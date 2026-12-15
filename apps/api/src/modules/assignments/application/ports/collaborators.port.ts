@@ -36,6 +36,17 @@ export interface AttachmentFiles {
   downloadUrl(institutionId: string, fileId: string): Promise<{ url: string; expiresAt: string }>;
 }
 
+/** Notas de la actividad (módulo grading): protegen la edición y se recalculan al cambiar la rúbrica. */
+export interface GradeHooks {
+  hasGrades(institutionId: string, assignmentId: string): Promise<boolean>;
+  /** Recalcula las notas con la rúbrica nueva (criterio nuevo → la nota vuelve a borrador). */
+  rubricChanged(
+    actor: Actor,
+    assignmentId: string,
+    criteria: readonly { id: string; name: string; description: string; maxMilli: number }[],
+  ): Promise<void>;
+}
+
 /** Datos de entregas que necesita la lista del docente (módulo submissions). */
 export interface SubmissionActivity {
   stats(

@@ -24,6 +24,9 @@ export function toAssignmentDto(a: Assignment, course: CourseRef, files: FileInf
     recipients: a.recipients,
     evaluation: a.evaluation,
     maxPoints: fromMilli(a.maxPointsMilli),
+    rubric:
+      a.rubric?.map((c) => ({ id: c.id, name: c.name, description: c.description, max: fromMilli(c.maxMilli) })) ??
+      null,
     links: a.links,
     files,
   };

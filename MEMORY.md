@@ -100,6 +100,26 @@ Actualiza este archivo al terminar cada tarea relevante (decisión nueva, cambio
 - **Pendientes Fase 2:** limpiar archivos `ready` que nunca se adjuntaron o se quitaron de una actividad; antivirus para
   ZIP/Office; en producción, identidad S3 de la API solo con lectura/escritura/borrado del bucket (hoy `Admin` en dev) y
   almacenamiento en un dominio distinto al de la app.
+- **2026-12-15 — Fase 3 (decisiones del usuario).** Penalización por tardía **congelada al calificar** (se guarda el % y
+  si la versión calificada fue tardía; cambiar la política después no altera notas). En corrección, la nota anterior
+  **sigue contando y el alumno la ve** (etiqueta «en corrección»). Ponderación **por clase para todo el ciclo**, editable
+  por el docente, 4 categorías fijas, suma 100. Rúbricas **como la beta** (criterio, descripción, máximo).
+- **2026-12-15 — Fase 3 (valores por defecto del director).** Plantillas de rúbrica compartidas por la escuela; niveles
+  cualitativos fijos (Excelente 10, Bueno 8.5, Suficiente 7, Insuficiente 5, en base 10 y escalados); no se califica a un
+  exento; despublicar se permite y queda en bitácora (valor antes/después); «Todos los periodos» junta las actividades del
+  ciclo (como la beta); el aporte por categoría se muestra redistribuido; riesgo solo por promedio hasta la Fase 5
+  (asistencia); exportar a Excel/PDF y calendario quedan fuera.
+- **2026-12-15 — Fase 3: reglas consolidadas tras las revisiones.** «Nota atrasada» en un solo lugar
+  (`grading/domain isStaleGrade`: versión posterior a la calificada o versión tras un registro manual); bandeja con
+  `inboxBucket`; estado de la entrega al calificar con `submissions/domain statusAfterGrading`. Una nota vigente (también
+  un cero manual) **bloquea reenviar** salvo corrección (`decideSubmission(..., graded)`). Un **exento nunca muestra ni
+  cuenta nota** (aunque la tuviera) y no se publica en lote; quitar el exento con nota restaura «calificada/en revisión».
+  La publicación en lote omite notas atrasadas, de exentos o que requieren revisión por cambio de rúbrica. `publishedAt`
+  conserva la primera publicación. Las vistas de nota para entregas las calcula `GetGradeViewsUseCase` (stale y exempt).
+- **Pendientes de arquitectura (Fase 3, no bloqueantes):** un ayudante único `late<T>()` para las tres referencias tardías
+  de `app.ts` (+ ADR breve); `weightings.getMany` y `Map`/`Set` en `GetMyGrades`/concentrado; `forTeacherMany` y
+  `setStatusMany` en la publicación en lote; paginación de la bandeja; un solo tipo de categoría (`GradeCategory`) y una sola
+  validación de rúbrica (hoy en assignments y grading); `qualitativePointsMilli` con enteros; tipar `gradeScale` como 10|100.
 - **Pendientes de seguridad (revisión Fase 1, bajos):** llaves foráneas compuestas `(institution_id, id)` en courses/enrollments y
   ADR de RLS (§14.3); `SELECT … FOR UPDATE` al quitar el último admin (carrera); no enviar el número de empleado del docente al
   alumno; retención de bitácora y limpieza de sesiones vencidas; sesión más corta para alumnos si el cliente lo pide; hashes de la
@@ -153,8 +173,24 @@ Actualiza este archivo al terminar cada tarea relevante (decisión nueva, cambio
   desde el navegador (CORS + cabeceras firmadas) y pantallas a 390/1440 px sin desplazamiento horizontal.
 - Datos de prueba que quedan: actividad «PRUEBA UI entrega» (Matemáticas A, 2 versiones de ZX-2026-0001; no se puede borrar).
 - Sin probar en navegador: impresión del comprobante, flujo completo de revisión/corrección con clic (sí por API).
-- Siguiente: **Fase 3 — calificación** (rúbricas y plantillas, notas en borrador, publicación en lote, penalización por
-  tardía, ponderación por categoría, bandeja «Evaluaciones», calendario).
+- Fase 2 en commit cb3e691 (rama `feat/fase-2-actividades`).
+
+## Estado (2026-12-15) — Fase 3 terminada (rama `feat/fase-3-calificacion`, sin commit)
+
+- API: módulo `grading` (calificar numérica/cualitativa/rúbrica, registro manual y cero explícito, borrador/publicada,
+  publicación en lote, recálculo por cambio de rúbrica, plantillas de la escuela, ponderación por clase, concentrado,
+  bandeja, calificaciones del alumno, vistas de nota para entregas). Rúbrica en la actividad. Migración 0006.
+- Web: `/evaluaciones` (bandeja con cola anterior/siguiente en Zustand), panel de calificar en `/entregas/$id`,
+  `/calificaciones` (concentrado con ponderación editable), `/mis-calificaciones` (alumno), editor de rúbrica con plantillas,
+  registro manual desde el detalle de la actividad, nota en el detalle del alumno y en «Mis materias».
+- Revisiones: arquitecto (sin bloqueantes) y seguridad (sin críticos; aplicados A1, M1–M3, B1, B2, B5 y sus pruebas).
+- Verificado: lint, typecheck, depcruise (226 módulos), 81 pruebas, build; pantallas en navegador a 1440/390/360 px.
+- Datos de prueba: «PRUEBA UI rúbrica», «PRUEBA UI cualitativa» (Matemáticas A), plantilla «PRUEBA UI plantilla», notas de
+  Juan/María y una entrega de María (folio ZX-2026-000049).
+- Por decidir con el usuario: ¿el rojo «reprobado» compara el valor redondeado que se ve (5.96 → «6.0» aprobado) o el
+  exacto (como la beta)? ¿El final del concentrado del docente incluye borradores (como la beta) o solo publicadas?
+- Siguiente: **Fase 4 — exámenes en línea** (creador, intentos con reloj en el servidor, envío automático con pg-boss,
+  calificación automática; respuestas correctas nunca al cliente).
 
 ## Pendientes de decidir (con el cliente)
 

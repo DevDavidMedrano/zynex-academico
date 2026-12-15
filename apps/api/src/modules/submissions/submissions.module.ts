@@ -11,6 +11,7 @@ import { GetTeacherSubmissionUseCase } from "./application/get-teacher-submissio
 import { ListMyAssignmentsUseCase } from "./application/list-my-assignments.use-case";
 import type {
   AssignmentGate,
+  GradeLookup,
   StudentDirectory,
   SubmissionFiles,
   SubmissionLimits,
@@ -32,6 +33,7 @@ export interface SubmissionsModuleDeps {
   files: SubmissionFiles;
   directory: StudentDirectory;
   limits: SubmissionLimits;
+  grades: GradeLookup;
   rateLimiter: RateLimiter;
 }
 
@@ -44,6 +46,7 @@ export function createSubmissionsModule(m: SubmissionsModuleDeps) {
     files: m.files,
     directory: m.directory,
     limits: m.limits,
+    grades: m.grades,
     uow: m.dbContext.uow,
     audit: m.audit,
     clock: m.clock,
@@ -72,6 +75,11 @@ export function createSubmissionsModule(m: SubmissionsModuleDeps) {
         (await repo.studentsWithVersions(institutionId, assignmentId)).length > 0,
       studentsWithVersions: (institutionId: string, assignmentId: string) =>
         repo.studentsWithVersions(institutionId, assignmentId),
+      /** Para calificación: entregas (con versiones) y el estado que cambia al calificar. */
+      list: (institutionId: string, filter: { assignmentIds: readonly string[]; studentId?: string }) =>
+        repo.list(institutionId, filter),
+      setStatus: (institutionId: string, submissionId: string, status: "in_review" | "graded") =>
+        repo.setStatus(institutionId, submissionId, status),
     },
   };
 }

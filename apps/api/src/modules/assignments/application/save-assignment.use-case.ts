@@ -30,21 +30,42 @@ export interface AssignmentInput {
   latePolicy: LatePolicy;
   latePenaltyPct: number;
   recipients: { mode: "group" } | { mode: "students"; studentIds: string[] };
-  evaluation: "numeric" | "qualitative";
+  evaluation: "numeric" | "qualitative" | "rubric";
   maxPoints: number;
+  rubric: { id?: string; name: string; description: string; max: number }[] | null;
   links: { title: string; url: string }[];
   fileIds: string[];
 }
 
+/** Cambió la estructura de la rúbrica (ids o máximos); renombrar un criterio no recalcula (beta app.js:1905). */
+function rubricChanged(a: Assignment, b: Assignment): boolean {
+  const sig = (x: Assignment) => (x.rubric ?? []).map((c) => `${c.id}:${c.maxMilli}`).join("|");
+  return sig(a) !== sig(b);
+}
+
 /**
- * Crea (sin `id`) o edita una actividad de una clase del docente. Con entregas ya existentes no se puede cambiar de clase,
- * volver a borrador ni cambiar los puntos o el tipo de evaluación (protege entregas y futuras notas).
+ * Crea (sin `id`) o edita una actividad de una clase del docente.
+ * - Con versiones enviadas: no se cambia de clase, no vuelve a borrador y no se quita a quien ya entregó.
+ * - Con calificaciones: no se cambia el tipo de evaluación ni los puntos (salvo la rúbrica, que recalcula las notas).
  */
 export class SaveAssignmentUseCase {
   constructor(
     private readonly d: AssignmentsDeps,
     private readonly access: AssignmentAccess,
   ) {}
+
+  /** Con rúbrica, el máximo es la suma de los criterios; los criterios conservan su id para no perder notas. */
+  private pointsAndRubric(input: AssignmentInput, previous: Assignment | null) {
+    if (input.evaluation !== "rubric") return { maxPointsMilli: toMilli(input.maxPoints), rubric: null };
+    const known = new Set((previous?.rubric ?? []).map((c) => c.id));
+    const rubric = (input.rubric ?? []).map((c) => ({
+      id: c.id && known.has(c.id) ? c.id : this.d.ids.next(),
+      name: c.name.trim(),
+      description: c.description.trim(),
+      maxMilli: toMilli(c.max),
+    }));
+    return { maxPointsMilli: rubric.reduce((s, c) => s + c.maxMilli, 0), rubric };
+  }
 
   async execute(actor: Actor, input: AssignmentInput, id?: string): Promise<AssignmentDto> {
     assertRole(actor, "teacher");
@@ -85,7 +106,7 @@ export class SaveAssignmentUseCase {
             ? { mode: "group" }
             : { mode: "students", studentIds: [...new Set(input.recipients.studentIds)] },
         evaluation: input.evaluation,
-        maxPointsMilli: toMilli(input.maxPoints),
+        ...this.pointsAndRubric(input, previous),
         links: input.links,
         createdBy: previous?.createdBy ?? actor.userId,
         createdAt: previous?.createdAt ?? now,
@@ -99,17 +120,24 @@ export class SaveAssignmentUseCase {
         if (assignment.publication === "draft" && previous.publication !== "draft") {
           throw new AssignmentLockedError("La actividad ya tiene entregas: no puede volver a borrador.");
         }
-        if (assignment.maxPointsMilli !== previous.maxPointsMilli || assignment.evaluation !== previous.evaluation) {
+      }
+      const graded = previous ? await this.d.grades.hasGrades(actor.institutionId, previous.id) : false;
+      if (previous && graded) {
+        if (assignment.evaluation !== previous.evaluation) {
           throw new AssignmentLockedError(
-            "La actividad ya tiene entregas: no se pueden cambiar los puntos ni la evaluación.",
+            "La actividad ya tiene calificaciones: no se puede cambiar el tipo de evaluación.",
+          );
+        }
+        if (assignment.evaluation !== "rubric" && assignment.maxPointsMilli !== previous.maxPointsMilli) {
+          throw new AssignmentLockedError(
+            "La actividad ya tiene calificaciones: no se pueden cambiar los puntos máximos.",
           );
         }
       }
-
       if (previous && assignment.recipients.mode === "students") {
         const kept = new Set(assignment.recipients.studentIds);
         const sent = await this.d.activity.studentsWithVersions(actor.institutionId, previous.id);
-        if (sent.some((id) => !kept.has(id))) {
+        if (sent.some((sid) => !kept.has(sid))) {
           throw new AssignmentLockedError("No puedes quitar de los destinatarios a alumnos que ya entregaron.");
         }
       }
@@ -123,8 +151,17 @@ export class SaveAssignmentUseCase {
         action: previous ? "assignment.updated" : "assignment.created",
         entityType: "assignment",
         entityId: assignment.id,
-        details: { title: assignment.title, publication: assignment.publication, dueAt: input.dueAt },
+        details: {
+          title: assignment.title,
+          publication: assignment.publication,
+          dueAt: input.dueAt,
+          maxPoints: input.evaluation === "rubric" ? assignment.maxPointsMilli / 1000 : input.maxPoints,
+          evaluation: assignment.evaluation,
+        },
       });
+      if (previous && graded && assignment.evaluation === "rubric" && rubricChanged(previous, assignment)) {
+        await this.d.grades.rubricChanged(actor, assignment.id, assignment.rubric ?? []);
+      }
       return toAssignmentDto(assignment, course, files, now);
     });
   }

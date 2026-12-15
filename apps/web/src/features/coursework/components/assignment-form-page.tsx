@@ -6,7 +6,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/states";
 import { useCourses } from "@/features/academic/api/academic-api";
 import { useInstitution, useTerms } from "@/features/institution/api/institution-api";
-import { useAssignment } from "../api/coursework-api";
+import { useAssignment, useRoster } from "../api/coursework-api";
 import { AssignmentForm } from "./assignment-form";
 
 const newRoute = getRouteApi("/_app/actividades/nueva");
@@ -17,11 +17,13 @@ function FormLoader({ assignmentId, defaultCourseId }: { assignmentId?: string; 
   const courses = useCourses();
   const terms = useTerms();
   const assignment = useAssignment(assignmentId ?? "", { enabled: Boolean(assignmentId) });
-  const queries = [institution, courses, terms, ...(assignmentId ? [assignment] : [])];
+  // Con notas no se cambia el tipo de evaluación ni los puntos (el servidor responde 409); el roster lo indica.
+  const roster = useRoster(assignmentId ?? "", { enabled: Boolean(assignmentId) });
+  const queries = [institution, courses, terms, ...(assignmentId ? [assignment, roster] : [])];
   const failed = queries.find((q) => q.isError);
 
   if (failed) return <ErrorState error={failed.error} onRetry={() => queries.forEach((q) => void q.refetch())} />;
-  if (!institution.data || !courses.data || !terms.data || (assignmentId && !assignment.data)) {
+  if (!institution.data || !courses.data || !terms.data || (assignmentId && (!assignment.data || !roster.data))) {
     return <LoadingState />;
   }
   if (courses.data.length === 0) {
@@ -36,7 +38,7 @@ function FormLoader({ assignmentId, defaultCourseId }: { assignmentId?: string; 
   const existing = assignmentId ? assignment.data : undefined;
   return (
     <>
-      {existing && (existing.evaluation === "rubric" || existing.evaluation === "quiz") && (
+      {existing?.evaluation === "quiz" && (
         <Notice tone="warning">Esta actividad usa una evaluación que todavía no se puede editar aquí.</Notice>
       )}
       <AssignmentForm
@@ -45,6 +47,7 @@ function FormLoader({ assignmentId, defaultCourseId }: { assignmentId?: string; 
         terms={terms.data}
         existing={existing}
         defaultCourseId={defaultCourseId}
+        hasGrades={Boolean(roster.data?.rows.some((r) => r.grade !== null))}
       />
     </>
   );

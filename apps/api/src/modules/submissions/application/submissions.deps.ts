@@ -3,7 +3,13 @@ import type { Clock } from "../../../shared/kernel/clock";
 import type { IdGenerator } from "../../../shared/kernel/id-generator";
 import type { RateLimiter } from "../../../shared/kernel/rate-limiter";
 import type { UnitOfWork } from "../../../shared/kernel/unit-of-work";
-import type { AssignmentGate, StudentDirectory, SubmissionFiles, SubmissionLimits } from "./ports/collaborators.port";
+import type {
+  AssignmentGate,
+  GradeLookup,
+  StudentDirectory,
+  SubmissionFiles,
+  SubmissionLimits,
+} from "./ports/collaborators.port";
 import type { SubmissionRepository } from "./ports/submission.repository.port";
 
 export interface SubmissionsDeps {
@@ -12,6 +18,7 @@ export interface SubmissionsDeps {
   files: SubmissionFiles;
   directory: StudentDirectory;
   limits: SubmissionLimits;
+  grades: GradeLookup;
   uow: UnitOfWork;
   audit: AuditTrail;
   clock: Clock;

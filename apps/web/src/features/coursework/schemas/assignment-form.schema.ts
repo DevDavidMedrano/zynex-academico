@@ -31,13 +31,29 @@ const FormShape = z.object({
   latePenaltyPct: z.number({ error: "Escribe un porcentaje." }),
   recipientsMode: z.enum(["group", "students"]),
   studentIds: z.array(z.string()),
-  evaluation: z.enum(["numeric", "qualitative"]),
+  evaluation: z.enum(["numeric", "qualitative", "rubric"]),
   maxPoints: z.number({ error: "Escribe los puntos máximos." }),
+  /** `criterionId` conserva el id del criterio al editar (las notas están ligadas a él); vacío = criterio nuevo. */
+  rubric: z.array(
+    z.object({
+      criterionId: z.string(),
+      name: z.string(),
+      description: z.string(),
+      /** NaN = campo vacío; solo se exige si la evaluación es con rúbrica. */
+      max: z.union([z.number(), z.nan()]),
+    }),
+  ),
   links: z.array(z.object({ title: z.string(), url: z.string() })),
   files: z.array(FileInfoSchema),
 });
 export type AssignmentFormValues = z.infer<typeof FormShape>;
 export type AssignmentFormOutput = z.output<typeof AssignmentBodySchema>;
+
+/** Puntaje máximo de una rúbrica (suma de criterios, en milésimas para no acumular errores de coma flotante). */
+export function rubricTotal(rubric: { max: number }[]): number {
+  const milli = rubric.reduce((s, c) => s + (Number.isFinite(c.max) ? Math.round(c.max * 1000) : 0), 0);
+  return milli / 1000;
+}
 
 const issue = (ctx: z.RefinementCtx, path: string, message: string) =>
   ctx.addIssue({ code: "custom", path: [path], message });
@@ -70,6 +86,13 @@ export function makeAssignmentFormSchema(timeZone: string, originalDueAt: string
     if (v.latePolicy === "penalize" && !(v.latePenaltyPct >= 1 && v.latePenaltyPct <= 100)) {
       issue(ctx, "latePenaltyPct", "La penalización debe estar entre 1 y 100 %.");
     }
+    if (v.evaluation === "rubric") {
+      if (v.rubric.length === 0) issue(ctx, "rubric", "Agrega al menos un criterio.");
+      v.rubric.forEach((c, i) => {
+        if (Number.isNaN(c.max))
+          ctx.addIssue({ code: "custom", path: ["rubric", i, "max"], message: "Escribe el máximo." });
+      });
+    }
   })
     .transform((v) => ({
       courseId: v.courseId,
@@ -91,7 +114,17 @@ export function makeAssignmentFormSchema(timeZone: string, originalDueAt: string
           ? { mode: "group" as const }
           : { mode: "students" as const, studentIds: v.studentIds },
       evaluation: v.evaluation,
-      maxPoints: v.maxPoints,
+      rubric:
+        v.evaluation === "rubric"
+          ? v.rubric.map((c) => ({
+              ...(c.criterionId ? { id: c.criterionId } : {}),
+              name: c.name,
+              description: c.description,
+              max: c.max,
+            }))
+          : null,
+      // Con rúbrica el servidor calcula el máximo (suma de criterios); se envía la misma suma para validar aquí.
+      maxPoints: v.evaluation === "rubric" ? rubricTotal(v.rubric) : v.maxPoints,
       links: v.links.map((l) => ({ title: l.title.trim(), url: l.url.trim() })),
       fileIds: v.files.map((f) => f.id),
     }))
@@ -105,6 +138,13 @@ export function makeAssignmentFormSchema(timeZone: string, originalDueAt: string
       return z.NEVER;
     });
 }
+
+/** Rúbrica inicial de la beta (app.js:1789); se usa solo si el docente elige «Rúbrica». */
+export const DEFAULT_RUBRIC = () => [
+  { criterionId: "", name: "Contenido", description: "", max: 40 },
+  { criterionId: "", name: "Presentación", description: "", max: 30 },
+  { criterionId: "", name: "Cumplimiento de instrucciones", description: "", max: 30 },
+];
 
 /** Valores iniciales: copia de la actividad al editar, o los de la beta al crear (límite: hoy + 7 días, 23:59). */
 export function initialAssignmentValues(
@@ -131,9 +171,12 @@ export function initialAssignmentValues(
       latePenaltyPct: existing.latePenaltyPct || 10,
       recipientsMode: existing.recipients.mode,
       studentIds: existing.recipients.mode === "students" ? existing.recipients.studentIds : [],
-      // Rúbrica y examen en línea llegan en fases siguientes; aquí se editan como numéricas.
-      evaluation: existing.evaluation === "qualitative" ? "qualitative" : "numeric",
+      // El examen en línea llega en la Fase 4; mientras tanto se edita como numérica.
+      evaluation: existing.evaluation === "quiz" ? "numeric" : existing.evaluation,
       maxPoints: existing.maxPoints,
+      rubric: existing.rubric?.length
+        ? existing.rubric.map((c) => ({ criterionId: c.id, name: c.name, description: c.description, max: c.max }))
+        : DEFAULT_RUBRIC(),
       links: existing.links,
       files: existing.files,
     };
@@ -157,6 +200,7 @@ export function initialAssignmentValues(
     studentIds: [],
     evaluation: "numeric",
     maxPoints: defaults.maxPoints,
+    rubric: DEFAULT_RUBRIC(),
     links: [],
     files: [],
   };

@@ -25,6 +25,7 @@ const base = (over: Partial<Assignment> = {}): Assignment => ({
   recipients: { mode: "group" },
   evaluation: "numeric",
   maxPointsMilli: 10_000,
+  rubric: null,
   links: [],
   createdBy: "doc",
   createdAt: H,

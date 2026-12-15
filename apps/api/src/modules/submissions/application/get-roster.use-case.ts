@@ -1,5 +1,6 @@
 import type { Actor } from "../../../shared/kernel/actor";
 import { studentStatus, teacherCell } from "../domain/submission-policy";
+import { gradeInfo } from "./grade-status";
 import type { SubmissionsDeps } from "./submissions.deps";
 
 /** Tabla del detalle del docente: un renglón por alumno destinatario con su estado y celda (NE/SC/EX/·). */
@@ -12,6 +13,8 @@ export class GetRosterUseCase {
     const subs = await this.d.submissions.list(actor.institutionId, { assignmentIds: [assignmentId] });
     const byStudent = new Map(subs.map((s) => [s.studentId, s]));
     const names = await this.d.directory.names(actor.institutionId, studentIds);
+    const views = await this.d.grades.views(actor, new Map([[assignment.id, assignment.maxPointsMilli]]));
+    const viewOf = new Map(views.map((v) => [v.studentId, v]));
     const now = this.d.clock.now();
     const rows = studentIds.map((id) => {
       const s = byStudent.get(id) ?? null;
@@ -21,7 +24,15 @@ export class GetRosterUseCase {
       return {
         student: { id, fullName: names.get(id)?.fullName ?? "", username: names.get(id)?.username ?? "" },
         submissionId: visible?.id ?? null,
-        status: studentStatus(assignment, visible, now),
+        status: studentStatus(assignment, visible, now, gradeInfo(viewOf.get(id), { includeDrafts: true })),
+        grade: viewOf.get(id)
+          ? {
+              id: viewOf.get(id)?.gradeId ?? "",
+              value: viewOf.get(id)?.value ?? 0,
+              published: viewOf.get(id)?.published ?? false,
+              needsReview: viewOf.get(id)?.needsReview ?? false,
+            }
+          : null,
         cell: teacherCell(assignment, visible, now),
         versions: visible?.versions.length ?? 0,
         lastSubmittedAt: last?.submittedAt.toISOString() ?? null,

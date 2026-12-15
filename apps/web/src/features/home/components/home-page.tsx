@@ -8,6 +8,7 @@ import {
   Presentation,
   School,
   Settings,
+  Star,
   Users,
 } from "lucide-react";
 import type { ReactNode } from "react";
@@ -119,6 +120,18 @@ export function HomePage() {
               description: "Crear actividades y revisar entregas",
               icon: <BookOpen className="size-5" />,
             },
+            {
+              to: "/evaluaciones",
+              label: "Evaluaciones",
+              description: "Calificar entregas y publicar notas",
+              icon: <ClipboardCheck className="size-5" />,
+            },
+            {
+              to: "/calificaciones",
+              label: "Calificaciones",
+              description: "Concentrado y ponderación",
+              icon: <Star className="size-5" />,
+            },
           ]
         : me.role === "student"
           ? [
@@ -133,6 +146,12 @@ export function HomePage() {
                 label: "Actividades",
                 description: "Tus tareas y entregas",
                 icon: <ClipboardCheck className="size-5" />,
+              },
+              {
+                to: "/mis-calificaciones",
+                label: "Calificaciones",
+                description: "Tus notas publicadas por materia",
+                icon: <Star className="size-5" />,
               },
             ]
           : [];
@@ -186,7 +205,7 @@ export function HomePage() {
       {links.length > 0 && <QuickLinks links={links} />}
       {me.role !== "institution_admin" && (
         <p className="text-sm text-muted-foreground">
-          Calificaciones, exámenes y asistencia estarán disponibles en las próximas versiones.
+          Exámenes en línea y asistencia estarán disponibles en las próximas versiones.
         </p>
       )}
     </div>

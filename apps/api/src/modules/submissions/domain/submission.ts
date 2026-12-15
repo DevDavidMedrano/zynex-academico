@@ -57,3 +57,15 @@ export function withoutExemption(s: Submission): Submission {
 
 /** Hay algo enviado (no solo borrador o exento): protege la edición de puntos y evaluación de la actividad. */
 export const hasSentVersions = (s: Pick<Submission, "versions">) => s.versions.length > 0;
+
+/**
+ * Estado de la entrega después de calificarla: «calificada» si la nota se publicó, «en revisión» si quedó en borrador.
+ * Sin versiones (registro manual), exenta o en corrección, el estado no cambia (null).
+ */
+export function statusAfterGrading(
+  s: { status: SubmissionStatus; versions: readonly unknown[] } | null,
+  published: boolean,
+): "graded" | "in_review" | null {
+  if (!s || s.versions.length === 0 || s.status === "exempt" || s.status === "revision_requested") return null;
+  return published ? "graded" : "in_review";
+}

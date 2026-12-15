@@ -31,6 +31,9 @@ import { StudentAssignmentsPage } from "@/features/coursework/components/student
 import { SubmissionReviewPage } from "@/features/coursework/components/submission-review-page";
 import { TeacherAssignmentPage } from "@/features/coursework/components/teacher-assignment-page";
 import { TeacherAssignmentsPage } from "@/features/coursework/components/teacher-assignments-page";
+import { GradebookPage } from "@/features/grading/components/gradebook-page";
+import { GradingInboxPage } from "@/features/grading/components/grading-inbox-page";
+import { MyGradesPage } from "@/features/grading/components/my-grades-page";
 import { HomePage } from "@/features/home/components/home-page";
 import { ImportPage } from "@/features/import/components/import-page";
 import { SettingsPage } from "@/features/institution/components/settings-page";
@@ -157,6 +160,45 @@ const newAssignmentRoute = createRoute({
   component: NewAssignmentPage,
 });
 
+/** Filtros de la bandeja «Evaluaciones» en la URL. */
+const inboxRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/evaluaciones",
+  staticData: { title: () => "Evaluaciones" },
+  beforeLoad: requireRole(...TEACHER),
+  validateSearch: z.object({
+    courseId: z.string().optional().catch(undefined),
+    assignmentId: z.string().optional().catch(undefined),
+    termId: z.string().optional().catch(undefined),
+    status: z.enum(["to_grade", "draft", "revision", "graded", "all"]).optional().catch(undefined),
+    q: z.string().max(60).optional().catch(undefined),
+    order: z.enum(["oldest", "newest"]).optional().catch(undefined),
+  }),
+  component: GradingInboxPage,
+});
+
+/** Clase y periodo del concentrado («all» = todo el ciclo; sin valor = periodo actual). */
+const gradebookRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/calificaciones",
+  staticData: { title: () => "Calificaciones" },
+  beforeLoad: requireRole(...TEACHER),
+  validateSearch: z.object({
+    courseId: z.string().optional().catch(undefined),
+    termId: z.string().optional().catch(undefined),
+  }),
+  component: GradebookPage,
+});
+
+const myGradesRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/mis-calificaciones",
+  staticData: { title: () => "Calificaciones" },
+  beforeLoad: requireRole(...STUDENT),
+  validateSearch: z.object({ termId: z.string().optional().catch(undefined) }),
+  component: MyGradesPage,
+});
+
 const routeTree = rootRoute.addChildren([
   loginRoute,
   changePasswordRoute,
@@ -178,6 +220,9 @@ const routeTree = rootRoute.addChildren([
     page("/actividades/$assignmentId", () => "Actividad", TeacherAssignmentPage, TEACHER),
     page("/actividades/$assignmentId/editar", () => "Editar actividad", EditAssignmentPage, TEACHER),
     page("/entregas/$submissionId", () => "Revisar entrega", SubmissionReviewPage, TEACHER),
+    inboxRoute,
+    gradebookRoute,
+    myGradesRoute,
     page("/mis-actividades", () => "Actividades", StudentAssignmentsPage, STUDENT),
     page("/mis-actividades/$assignmentId", () => "Actividad", StudentAssignmentPage, STUDENT),
   ]),

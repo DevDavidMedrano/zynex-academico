@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { RubricCriterionInputSchema, RubricCriterionSchema } from "./grades";
 
 // ---------- Archivos (subida directa al almacenamiento con URL firmada; el servidor la verifica después) ----------
 
@@ -60,9 +61,10 @@ export const AssignmentBodySchema = z.object({
   latePolicy: LatePolicySchema,
   latePenaltyPct: z.number().int().min(0).max(100),
   recipients: RecipientsSchema,
-  /** Fase 2: numérica o cualitativa; rúbrica y examen en línea llegan en fases siguientes. */
-  evaluation: z.enum(["numeric", "qualitative"]),
+  /** Numérica, cualitativa o rúbrica (examen en línea: Fase 4). Con rúbrica, `maxPoints` lo calcula el servidor. */
+  evaluation: z.enum(["numeric", "qualitative", "rubric"]),
   maxPoints: z.number().positive().max(1000),
+  rubric: z.array(RubricCriterionInputSchema).max(20).nullable().default(null),
   links: z.array(z.object({ title: z.string().trim().max(120), url: HttpsUrl })).max(20),
   fileIds: z.array(z.uuid()).max(10),
 });
@@ -91,6 +93,7 @@ export const AssignmentSchema = z.object({
   recipients: RecipientsSchema,
   evaluation: EvaluationSchema,
   maxPoints: z.number(),
+  rubric: z.array(RubricCriterionSchema).nullable(),
   links: z.array(z.object({ title: z.string(), url: z.string() })),
   files: z.array(FileInfoSchema),
 });
@@ -134,6 +137,7 @@ export const RosterRowSchema = z.object({
   versions: z.number().int(),
   lastSubmittedAt: z.iso.datetime().nullable(),
   late: z.boolean(),
+  grade: z.object({ id: z.string(), value: z.number(), published: z.boolean(), needsReview: z.boolean() }).nullable(),
 });
 export const RosterSchema = z.object({ rows: z.array(RosterRowSchema) });
 export type Roster = z.infer<typeof RosterSchema>;
@@ -186,6 +190,17 @@ export const StudentAssignmentSchema = z.object({
   effectiveDueAt: z.iso.datetime(),
   submission: SubmissionSchema.nullable(),
   decision: SubmissionDecisionSchema,
+  /** Nota publicada (null si no hay o está en borrador). */
+  grade: z
+    .object({
+      value: z.number(),
+      qualitativeLevel: z.enum(["excellent", "good", "sufficient", "insufficient"]).nullable(),
+      penaltyPct: z.number().int(),
+      feedback: z.string(),
+      rubricScores: z.record(z.string(), z.number().nullable()).nullable(),
+      inRevision: z.boolean(),
+    })
+    .nullable(),
 });
 export type StudentAssignment = z.infer<typeof StudentAssignmentSchema>;
 

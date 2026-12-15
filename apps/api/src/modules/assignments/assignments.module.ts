@@ -12,11 +12,13 @@ import { ListTeacherAssignmentsUseCase } from "./application/list-teacher-assign
 import type {
   AttachmentFiles,
   CourseAccess,
+  GradeHooks,
   SubmissionActivity,
   TermAccess,
 } from "./application/ports/collaborators.port";
 import { SaveAssignmentUseCase } from "./application/save-assignment.use-case";
 import { toStudentAssignmentDto } from "./application/to-student-assignment-dto";
+import { isVisible } from "./domain/assignment";
 import { DrizzleAssignmentRepository } from "./infrastructure/drizzle-assignment.repository";
 import { createAssignmentsRoutes } from "./presentation/assignments.routes";
 
@@ -30,6 +32,7 @@ export interface AssignmentsModuleDeps {
   terms: TermAccess;
   files: AttachmentFiles;
   activity: SubmissionActivity;
+  grades: GradeHooks;
 }
 
 /** Actividades de una clase: creación, publicación (inmediata, programada o borrador), destinatarios y material de apoyo. */
@@ -40,6 +43,7 @@ export function createAssignmentsModule(m: AssignmentsModuleDeps) {
     terms: m.terms,
     files: m.files,
     activity: m.activity,
+    grades: m.grades,
     uow: m.dbContext.uow,
     audit: m.audit,
     clock: m.clock,
@@ -62,6 +66,9 @@ export function createAssignmentsModule(m: AssignmentsModuleDeps) {
       listForStudent: (actor: Actor, courseId?: string) => access.listForStudent(actor, courseId),
       recipientIds: (institutionId: string, assignmentId: string) =>
         access.recipientIdsById(institutionId, assignmentId),
+      listForCourses: (institutionId: string, courseIds: readonly string[]) =>
+        deps.assignments.list(institutionId, { courseIds }),
+      isVisible,
       /** Actividad para el alumno con su vista permitida (incluye el material de apoyo). */
       forStudent: async (actor: Actor, id: string) => {
         const { assignment, course } = await access.forStudent(actor, id);

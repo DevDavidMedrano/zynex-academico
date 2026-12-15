@@ -76,6 +76,8 @@ export const assignments = pgTable(
     recipientsMode: text().notNull(),
     evaluation: text().notNull().default("numeric"),
     maxPoints: numeric({ precision: 7, scale: 3 }).notNull(),
+    /** Criterios cuando `evaluation = rubric` (el máximo de la actividad es su suma). */
+    rubric: jsonb().$type<{ id: string; name: string; description: string; max: string }[]>(),
     links: jsonb().$type<{ title: string; url: string }[]>().notNull().default([]),
     createdBy: text()
       .notNull()

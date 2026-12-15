@@ -13,9 +13,10 @@ import { PostgresRateLimiter } from "./infrastructure/rate-limit/postgres-rate-l
 import { createS3Client } from "./infrastructure/storage/s3-client";
 import type { DirectoryUser, UserDirectory } from "./modules/academic";
 import { createAcademicModule } from "./modules/academic/academic.module";
-import type { CourseAccess, SubmissionActivity } from "./modules/assignments";
+import type { CourseAccess, GradeHooks, SubmissionActivity } from "./modules/assignments";
 import { createAssignmentsModule } from "./modules/assignments/assignments.module";
 import { createFilesModule } from "./modules/files/files.module";
+import { createGradingModule } from "./modules/grading/grading.module";
 import { normalizeUsername, type UserAccount } from "./modules/identity";
 import { createIdentityModule } from "./modules/identity/identity.module";
 import { createInstitutionsModule } from "./modules/institutions/institutions.module";
@@ -125,6 +126,13 @@ export function createApp({ env, logger, db, sql, version }: AppDeps) {
     if (!submissionsApi) throw new Error("El módulo de entregas aún no está listo.");
     return submissionsApi;
   };
+  // Calificación protege la edición de actividades y recalcula notas al cambiar la rúbrica (referencia tardía).
+  let gradeHooks: GradeHooks | undefined;
+  let gradingApi: ReturnType<typeof createGradingModule>["api"] | undefined;
+  const hooks = (): GradeHooks => {
+    if (!gradeHooks) throw new Error("El módulo de calificaciones aún no está listo.");
+    return gradeHooks;
+  };
   const assignments = createAssignmentsModule({
     dbContext,
     guards: identity.guards,
@@ -140,6 +148,10 @@ export function createApp({ env, logger, db, sql, version }: AppDeps) {
       hasSentVersions: (institutionId, assignmentId) => activity().hasSentVersions(institutionId, assignmentId),
       studentsWithVersions: (institutionId, assignmentId) =>
         activity().studentsWithVersions(institutionId, assignmentId),
+    },
+    grades: {
+      hasGrades: (institutionId, assignmentId) => hooks().hasGrades(institutionId, assignmentId),
+      rubricChanged: (actor, assignmentId, criteria) => hooks().rubricChanged(actor, assignmentId, criteria),
     },
   });
   const submissions = createSubmissionsModule({
@@ -160,9 +172,39 @@ export function createApp({ env, logger, db, sql, version }: AppDeps) {
         ),
     },
     limits: { maxFiles: async (actor) => (await settingsOf(actor)).maxFilesPerSubmission },
+    grades: {
+      views: (actor, maxByAssignment, studentId) => {
+        if (!gradingApi) throw new Error("El módulo de calificaciones aún no está listo.");
+        return gradingApi.gradeViews(actor, maxByAssignment, studentId);
+      },
+    },
     rateLimiter,
   });
   submissionsApi = submissions.api;
+
+  // ---------- Fase 3: calificación ----------
+  const grading = createGradingModule({
+    dbContext,
+    guards: identity.guards,
+    audit,
+    clock,
+    ids,
+    assignments: assignments.api,
+    submissions: submissions.api,
+    courses: courseAccess,
+    people: {
+      names: async (institutionId, userIds) =>
+        new Map(
+          (await identity.api.findUsersByIds(institutionId, userIds)).map((u) => [
+            u.id,
+            { fullName: u.fullName, username: u.displayUsername },
+          ]),
+        ),
+    },
+    settings: { get: async (actor) => settingsOf(actor) },
+  });
+  gradeHooks = grading.api.hooks;
+  gradingApi = grading.api;
 
   const app = createRouter();
   app.use("*", requestId());
@@ -197,6 +239,7 @@ export function createApp({ env, logger, db, sql, version }: AppDeps) {
   app.route("/api/v1", files.router);
   app.route("/api/v1", assignments.router);
   app.route("/api/v1", submissions.router);
+  app.route("/api/v1", grading.router);
 
   app.doc31("/api/v1/openapi.json", {
     openapi: "3.1.0",

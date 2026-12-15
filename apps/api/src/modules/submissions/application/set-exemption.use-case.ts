@@ -1,5 +1,5 @@
 import type { Actor } from "../../../shared/kernel/actor";
-import { withoutExemption } from "../domain/submission";
+import { statusAfterGrading, withoutExemption } from "../domain/submission";
 import { InvalidSubmissionError } from "../domain/submissions.errors";
 import type { SubmissionsDeps } from "./submissions.deps";
 
@@ -30,7 +30,14 @@ export class SetExemptionUseCase {
           });
         }
       } else if (existing?.status === "exempt") {
-        await this.d.submissions.setStatus(actor.institutionId, existing.id, withoutExemption(existing).status);
+        const [gradeView] = await this.d.grades.views(
+          actor,
+          new Map([[assignment.id, assignment.maxPointsMilli]]),
+          input.studentId,
+        );
+        const restored = withoutExemption(existing);
+        const graded = gradeView && !gradeView.stale ? statusAfterGrading(restored, gradeView.published) : null;
+        await this.d.submissions.setStatus(actor.institutionId, existing.id, graded ?? restored.status);
       } else {
         return;
       }

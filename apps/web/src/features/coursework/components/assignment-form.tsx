@@ -26,6 +26,7 @@ import {
 import { CheckboxChoices, RadioChoices } from "./choice-group";
 import { FileUploader } from "./file-uploader";
 import { LinksEditor } from "./links-editor";
+import { RubricEditor } from "./rubric-editor";
 
 /** Máximo de archivos de apoyo por actividad (contrato `AssignmentBodySchema.fileIds`). */
 const MAX_RESOURCE_FILES = 10;
@@ -109,12 +110,15 @@ export function AssignmentForm({
   terms,
   existing,
   defaultCourseId,
+  hasGrades = false,
 }: {
   institution: InstitutionSettings;
   courses: Course[];
   terms: Term[];
   existing?: Assignment;
   defaultCourseId?: string;
+  /** La actividad ya tiene notas: no se cambia el tipo de evaluación ni los puntos (la rúbrica sí). */
+  hasGrades?: boolean;
 }) {
   const t = useTerminology();
   const navigate = useNavigate();
@@ -369,14 +373,25 @@ export function AssignmentForm({
               value={field.value}
               onChange={field.onChange}
               choices={[
-                { value: "numeric", label: "Numérica" },
-                { value: "qualitative", label: "Cualitativa" },
-                { value: "rubric", label: "Rúbrica", disabled: true, hint: "Próximamente" },
+                { value: "numeric", label: "Numérica", disabled: hasGrades && field.value !== "numeric" },
+                {
+                  value: "qualitative",
+                  label: "Cualitativa",
+                  hint: "Excelente, Bueno, Suficiente, Insuficiente",
+                  disabled: hasGrades && field.value !== "qualitative",
+                },
+                { value: "rubric", label: "Rúbrica", disabled: hasGrades && field.value !== "rubric" },
                 { value: "quiz", label: "Examen en línea", disabled: true, hint: "Próximamente" },
               ]}
             />
           )}
         />
+        {hasGrades && (
+          <p className="text-xs text-muted-foreground">
+            Ya hay calificaciones: no se puede cambiar el tipo de evaluación
+            {evaluation === "rubric" ? "." : " ni los puntos."}
+          </p>
+        )}
         {evaluation === "numeric" && (
           <FormField
             id="a-points"
@@ -393,11 +408,13 @@ export function AssignmentForm({
                 max={1000}
                 step="any"
                 inputMode="decimal"
+                readOnly={hasGrades}
                 {...form.register("maxPoints", num)}
               />
             )}
           </FormField>
         )}
+        {evaluation === "rubric" && <RubricEditor form={form} hasGrades={hasGrades} />}
       </Section>
 
       <Section title="Material de apoyo" description="Guías, lecturas o ejemplos para los alumnos. Opcional.">

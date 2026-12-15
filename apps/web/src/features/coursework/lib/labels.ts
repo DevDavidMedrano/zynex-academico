@@ -47,3 +47,18 @@ export function latePolicyText(policy: keyof typeof LATE_POLICY_LABELS, pct: num
 }
 
 export const PUBLICATION_LABELS = { draft: "Borrador", scheduled: "Programada", published: "Publicada" } as const;
+
+/** Resumen del tipo de evaluación (la escala viene de la configuración de la escuela). */
+export function evaluationText(
+  a: { evaluation: "numeric" | "qualitative" | "rubric" | "quiz"; maxPoints: number; rubric: unknown[] | null },
+  scale: string,
+): string {
+  const onScale = scale ? ` (escala ${scale})` : "";
+  if (a.evaluation === "qualitative") return "Cualitativa: Excelente, Bueno, Suficiente o Insuficiente";
+  if (a.evaluation === "rubric") {
+    const n = a.rubric?.length ?? 0;
+    return `Rúbrica · ${n} ${n === 1 ? "criterio" : "criterios"} · ${a.maxPoints} puntos${onScale}`;
+  }
+  if (a.evaluation === "quiz") return `Examen en línea · ${a.maxPoints} puntos${onScale}`;
+  return `Numérica · ${a.maxPoints} puntos${onScale}`;
+}

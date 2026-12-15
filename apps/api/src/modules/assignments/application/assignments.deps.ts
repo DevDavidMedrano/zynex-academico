@@ -3,7 +3,13 @@ import type { Clock } from "../../../shared/kernel/clock";
 import type { IdGenerator } from "../../../shared/kernel/id-generator";
 import type { UnitOfWork } from "../../../shared/kernel/unit-of-work";
 import type { AssignmentRepository } from "./ports/assignment.repository.port";
-import type { AttachmentFiles, CourseAccess, SubmissionActivity, TermAccess } from "./ports/collaborators.port";
+import type {
+  AttachmentFiles,
+  CourseAccess,
+  GradeHooks,
+  SubmissionActivity,
+  TermAccess,
+} from "./ports/collaborators.port";
 
 export interface AssignmentsDeps {
   assignments: AssignmentRepository;
@@ -11,6 +17,7 @@ export interface AssignmentsDeps {
   terms: TermAccess;
   files: AttachmentFiles;
   activity: SubmissionActivity;
+  grades: GradeHooks;
   uow: UnitOfWork;
   audit: AuditTrail;
   clock: Clock;

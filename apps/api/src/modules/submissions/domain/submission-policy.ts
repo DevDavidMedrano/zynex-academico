@@ -10,7 +10,12 @@ export interface PolicyAssignment {
   maxAttempts: number;
 }
 type TimedAssignment = Pick<PolicyAssignment, "dueAt" | "submissionModes">;
-type PolicySubmission = Pick<Submission, "status" | "versions" | "revision"> | null;
+/** Lo mínimo de una entrega que usan las reglas (así las reutiliza calificación sin depender del tipo completo). */
+export type PolicySubmission = {
+  status: Submission["status"];
+  versions: readonly { late: boolean }[];
+  revision: { dueAt: Date } | null;
+} | null;
 
 export type BlockReason =
   | "IN_PERSON"
@@ -34,7 +39,13 @@ const isInPersonOnly = (a: Pick<PolicyAssignment, "submissionModes">) =>
  * - Justo a la hora límite todavía es a tiempo (`<=`); justo a la hora de cierre todavía se acepta (`>` para cerrar).
  * - En corrección: se puede enviar hasta el nuevo plazo, nunca como tardía y sin contar intentos.
  */
-export function decideSubmission(a: PolicyAssignment, s: PolicySubmission, now: Date): SubmissionDecision {
+export function decideSubmission(
+  a: PolicyAssignment,
+  s: PolicySubmission,
+  now: Date,
+  /** Hay una nota vigente (también un registro manual): no se reenvía salvo que haya corrección solicitada. */
+  graded = false,
+): SubmissionDecision {
   const t = now.getTime();
   if (isInPersonOnly(a)) return blocked("IN_PERSON", "Actividad presencial: se evalúa en clase.");
   if (a.availableFrom.getTime() > t) return blocked("NOT_YET_AVAILABLE", "La actividad todavía no está disponible.");
@@ -43,7 +54,7 @@ export function decideSubmission(a: PolicyAssignment, s: PolicySubmission, now: 
     if (t <= s.revision.dueAt.getTime()) return { allowed: true, late: false, revision: true };
     return blocked("REVISION_EXPIRED", "El plazo de corrección venció.");
   }
-  if (s?.status === "in_review" || s?.status === "graded") {
+  if (s?.status === "in_review" || s?.status === "graded" || graded) {
     return blocked("IN_REVIEW", "Tu entrega ya está en evaluación.");
   }
   const used = s?.versions.length ?? 0;

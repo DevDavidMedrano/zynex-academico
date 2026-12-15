@@ -1,19 +1,23 @@
 import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
 import type { Assignment, RosterRow } from "@zynex/contracts";
-import { AlarmClock, ArrowLeft, Ban, Eye, Pencil, Trash2, Undo2, Users } from "lucide-react";
+import { AlarmClock, ArrowLeft, Ban, Eye, Pencil, PencilLine, Trash2, Undo2, Users } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Dialog } from "@/components/ui/dialog";
 import { Notice } from "@/components/ui/notice";
 import { PageHeader } from "@/components/ui/page-header";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/states";
 import { Table, Td, Th } from "@/components/ui/table";
+import { GradeValue } from "@/features/grading/components/grade-cell";
+import { GradePanel } from "@/features/grading/components/grade-panel";
+import { RubricTable } from "@/features/grading/components/rubric-table";
 import { useTerminology } from "@/features/institution/lib/use-terminology";
 import { isApiError } from "@/lib/api-client";
 import { useAssignment, useAssignmentMutations, useRoster } from "../api/coursework-api";
-import { CELL_META, KIND_LABELS, latePolicyText, MODE_LABELS, PUBLICATION_LABELS } from "../lib/labels";
+import { evaluationText, KIND_LABELS, latePolicyText, MODE_LABELS, PUBLICATION_LABELS } from "../lib/labels";
 import { DataList, DateTime, DownloadList, LinkList, StatusBadge } from "./shared";
 
 const routeApi = getRouteApi("/_app/actividades/$assignmentId");
@@ -52,10 +56,7 @@ function AssignmentInfo({ a }: { a: Assignment }) {
           ["Formas de entrega", a.submissionModes.map((m) => MODE_LABELS[m]).join(", ")],
           ["Intentos", a.maxAttempts === 0 ? "Ilimitados" : String(a.maxAttempts)],
           ["Entregas tardías", latePolicyText(a.latePolicy, a.latePenaltyPct)],
-          [
-            "Evaluación",
-            a.evaluation === "qualitative" ? "Cualitativa" : `Numérica · ${a.maxPoints} puntos (escala ${t.scale})`,
-          ],
+          ["Evaluación", evaluationText(a, t.scale)],
           [
             "Destinatarios",
             a.recipients.mode === "group"
@@ -64,6 +65,12 @@ function AssignmentInfo({ a }: { a: Assignment }) {
           ],
         ]}
       />
+      {a.evaluation === "rubric" && a.rubric && (
+        <div className="grid gap-2">
+          <h3 className="text-sm font-bold">Rúbrica</h3>
+          <RubricTable criteria={a.rubric} />
+        </div>
+      )}
       {a.instructions && (
         <div className="grid gap-1">
           <h3 className="text-sm font-bold">Instrucciones</h3>
@@ -81,7 +88,9 @@ function AssignmentInfo({ a }: { a: Assignment }) {
   );
 }
 
-function RosterTable({ assignmentId, rows }: { assignmentId: string; rows: RosterRow[] }) {
+function RosterTable({ assignment, rows }: { assignment: Assignment; rows: RosterRow[] }) {
+  const assignmentId = assignment.id;
+  const [grading, setGrading] = useState<RosterRow | null>(null);
   const { setExemption } = useAssignmentMutations();
   const [target, setTarget] = useState<RosterRow | null>(null);
   const exempting = target ? target.status !== "exempt" : true;
@@ -115,7 +124,6 @@ function RosterTable({ assignmentId, rows }: { assignmentId: string; rows: Roste
         </thead>
         <tbody>
           {rows.map((r) => {
-            const cell = CELL_META[r.cell];
             return (
               <tr key={r.student.id}>
                 <Td>
@@ -143,13 +151,21 @@ function RosterTable({ assignmentId, rows }: { assignmentId: string; rows: Roste
                   <StatusBadge status={r.status} />
                 </Td>
                 <Td>
-                  <span title={cell.label} aria-hidden="true" className="font-mono font-bold">
-                    {cell.short}
-                  </span>
-                  <span className="sr-only">{cell.label}</span>
+                  <GradeValue
+                    value={r.grade?.value ?? null}
+                    draft={r.grade ? !r.grade.published : false}
+                    needsReview={r.grade?.needsReview}
+                    mark={r.cell}
+                  />
                 </Td>
                 <Td>
                   <div className="flex flex-wrap justify-end gap-1.5">
+                    {r.versions === 0 && r.status !== "exempt" && (
+                      <Button size="sm" variant={r.grade ? "outline" : "default"} onClick={() => setGrading(r)}>
+                        <PencilLine aria-hidden="true" /> {r.grade ? "Editar nota" : "Calificar"}{" "}
+                        <span className="sr-only">a {r.student.fullName}</span>
+                      </Button>
+                    )}
                     {r.submissionId && r.versions > 0 && (
                       <Button asChild size="sm">
                         <Link to="/entregas/$submissionId" params={{ submissionId: r.submissionId }}>
@@ -178,7 +194,8 @@ function RosterTable({ assignmentId, rows }: { assignmentId: string; rows: Roste
         </tbody>
       </Table>
       <p className="text-xs text-muted-foreground">
-        SC = sin calificar · NE = no entregó · EX = exento · — = en plazo. Un faltante no se convierte en cero.
+        SC = sin calificar · NE = no entregó · EX = exento · — = en plazo · <i>cursiva</i> = nota en borrador. Un
+        faltante no se convierte en cero; para registrar un 0 explícito usa «Calificar».
       </p>
       <ConfirmDialog
         open={target !== null}
@@ -202,6 +219,15 @@ function RosterTable({ assignmentId, rows }: { assignmentId: string; rows: Roste
             : `${target?.student.fullName} volverá a tener esta actividad pendiente.`}
         </p>
       </ConfirmDialog>
+      <Dialog
+        open={grading !== null}
+        onClose={() => setGrading(null)}
+        title={grading ? `Calificar a ${grading.student.fullName}` : "Calificar"}
+        description="Registro manual sin entrega en línea (actividad presencial o cero explícito)."
+        className="max-w-xl"
+      >
+        {grading && <GradePanel assignment={assignment} studentId={grading.student.id} latestVersion={null} />}
+      </Dialog>
     </>
   );
 }
@@ -292,7 +318,7 @@ export function TeacherAssignmentPage() {
           ) : roster.isError ? (
             <ErrorState error={roster.error} onRetry={() => void roster.refetch()} />
           ) : (
-            <RosterTable assignmentId={a.id} rows={rows} />
+            <RosterTable assignment={a} rows={rows} />
           )}
         </section>
         <AssignmentInfo a={a} />

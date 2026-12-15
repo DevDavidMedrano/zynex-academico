@@ -34,6 +34,8 @@ const toAssignment = (r: Row, studentIds: string[]): Assignment => ({
   recipients: r.recipientsMode === "students" ? { mode: "students", studentIds } : { mode: "group" },
   evaluation: r.evaluation as Evaluation,
   maxPointsMilli: toMilli(r.maxPoints),
+  rubric:
+    r.rubric?.map((c) => ({ id: c.id, name: c.name, description: c.description, maxMilli: toMilli(c.max) })) ?? null,
   links: r.links,
   createdBy: r.createdBy,
   createdAt: r.createdAt,
@@ -59,6 +61,13 @@ const toRow = (a: Assignment) => ({
   recipientsMode: a.recipients.mode,
   evaluation: a.evaluation,
   maxPoints: milliToDecimalString(a.maxPointsMilli),
+  rubric:
+    a.rubric?.map((c) => ({
+      id: c.id,
+      name: c.name,
+      description: c.description,
+      max: milliToDecimalString(c.maxMilli),
+    })) ?? null,
   links: a.links,
   createdBy: a.createdBy,
   createdAt: a.createdAt,

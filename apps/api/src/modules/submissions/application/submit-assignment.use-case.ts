@@ -8,6 +8,7 @@ import {
 import { assertSubmissionContent } from "../domain/submission-content";
 import { decideSubmission } from "../domain/submission-policy";
 import { SubmissionBlockedError } from "../domain/submissions.errors";
+import { hasCurrentGrade } from "./grade-status";
 import { SUBMISSIONS_PER_MINUTE, type SubmissionsDeps } from "./submissions.deps";
 
 export interface ReceiptDto {
@@ -68,7 +69,12 @@ export class SubmitAssignmentUseCase {
         if (previous) return previous;
       }
       const now = this.d.clock.now();
-      const decision = decideSubmission(assignment, submission, now);
+      const [gradeView] = await this.d.grades.views(
+        actor,
+        new Map([[assignment.id, assignment.maxPointsMilli]]),
+        actor.userId,
+      );
+      const decision = decideSubmission(assignment, submission, now, hasCurrentGrade(gradeView));
       if (!decision.allowed) throw new SubmissionBlockedError(decision.message, { reason: decision.reason });
       assertSubmissionContent(content, assignment.submissionModes, maxFiles);
 

@@ -28,6 +28,7 @@ export interface SubmissionLimits {
 export interface GateAssignment extends PolicyAssignment {
   id: string;
   title: string;
+  maxPointsMilli: number;
   kind: "homework" | "practice" | "project" | "exam" | "participation";
   courseId: string;
 }
@@ -35,6 +36,28 @@ export interface GateCourse {
   id: string;
   subject: string;
   group: string;
+}
+
+/** Nota de un alumno vista desde entregas (la calcula el módulo de calificación en la escala de la escuela). */
+export interface GradeView {
+  assignmentId: string;
+  studentId: string;
+  gradeId: string;
+  value: number;
+  published: boolean;
+  gradedVersion: number | null;
+  /** Hay una versión posterior a la calificada: sigue contando, pero debe recalificarse. */
+  stale: boolean;
+  exempt: boolean;
+  qualitativeLevel: "excellent" | "good" | "sufficient" | "insufficient" | null;
+  penaltyPct: number;
+  feedback: string;
+  rubricScores: Record<string, number | null> | null;
+  needsReview: boolean;
+}
+
+export interface GradeLookup {
+  views(actor: Actor, maxByAssignment: ReadonlyMap<string, number>, studentId?: string): Promise<GradeView[]>;
 }
 
 /** Autorización y lectura de actividades (lo implementa el módulo de actividades; acceso ajeno → 404). */

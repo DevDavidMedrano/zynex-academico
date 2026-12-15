@@ -24,6 +24,10 @@ export function toStudentAssignmentDto(a: Assignment, course: CourseRef, files: 
     latePenaltyPct: a.latePenaltyPct,
     evaluation: a.evaluation,
     maxPoints: fromMilli(a.maxPointsMilli),
+    // El alumno ve la rúbrica antes de entregar (beta app.js:627).
+    rubric:
+      a.rubric?.map((c) => ({ id: c.id, name: c.name, description: c.description, max: fromMilli(c.maxMilli) })) ??
+      null,
     links: a.links,
     files,
   };

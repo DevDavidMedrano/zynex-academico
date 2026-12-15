@@ -54,10 +54,11 @@ export function useAssignment(id: string, options: { enabled?: boolean } = {}) {
   });
 }
 
-export function useRoster(id: string) {
+export function useRoster(id: string, options: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: courseworkKeys.roster(id),
     queryFn: ({ signal }) => apiGet(`/api/v1/assignments/${id}/roster`, RosterSchema, { signal }),
+    enabled: options.enabled ?? true,
   });
 }
 

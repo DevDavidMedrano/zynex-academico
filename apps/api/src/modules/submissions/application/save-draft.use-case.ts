@@ -2,6 +2,7 @@ import type { Actor } from "../../../shared/kernel/actor";
 import type { SubmissionContent } from "../domain/submission";
 import { decideSubmission } from "../domain/submission-policy";
 import { SubmissionBlockedError } from "../domain/submissions.errors";
+import { hasCurrentGrade } from "./grade-status";
 import type { SubmissionsDeps } from "./submissions.deps";
 
 /** Guarda el borrador del alumno (no cuenta como entrega y el docente no lo ve). */
@@ -16,7 +17,12 @@ export class SaveDraftUseCase {
     }
     await this.d.uow.run(async () => {
       const existing = await this.d.submissions.findOne(actor.institutionId, assignmentId, actor.userId);
-      const decision = decideSubmission(assignment, existing, this.d.clock.now());
+      const [gradeView] = await this.d.grades.views(
+        actor,
+        new Map([[assignment.id, assignment.maxPointsMilli]]),
+        actor.userId,
+      );
+      const decision = decideSubmission(assignment, existing, this.d.clock.now(), hasCurrentGrade(gradeView));
       if (!decision.allowed) throw new SubmissionBlockedError(decision.message, { reason: decision.reason });
       if (existing) {
         await this.d.submissions.saveDraft(actor.institutionId, existing.id, content);

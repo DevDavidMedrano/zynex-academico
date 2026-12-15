@@ -8,11 +8,13 @@ import { Notice } from "@/components/ui/notice";
 import { PageHeader } from "@/components/ui/page-header";
 import { ErrorState, LoadingState } from "@/components/ui/states";
 import { useMe } from "@/features/auth/api/auth-api";
+import { RubricTable } from "@/features/grading/components/rubric-table";
+import { StudentGradeCard } from "@/features/grading/components/student-grade-card";
 import { useInstitution } from "@/features/institution/api/institution-api";
 import { useTerminology } from "@/features/institution/lib/use-terminology";
 import { useMyAssignment } from "../api/coursework-api";
 import { formatRelative } from "../lib/datetime";
-import { KIND_LABELS, latePolicyText, MODE_LABELS } from "../lib/labels";
+import { evaluationText, KIND_LABELS, latePolicyText, MODE_LABELS } from "../lib/labels";
 import { ReceiptDialog } from "./receipt-dialog";
 import { DataList, DateTime, DownloadList, LinkList, StatusBadge } from "./shared";
 import { SubmissionForm } from "./submission-form";
@@ -44,10 +46,7 @@ function AssignmentDetails({ data }: { data: StudentAssignment }) {
             </span>,
           ],
           ...(a.closesAt ? [["Cierre definitivo", <DateTime key="c" iso={a.closesAt} />] as [string, ReactNode]] : []),
-          [
-            "Calificación",
-            a.evaluation === "qualitative" ? "Cualitativa" : `Sobre ${a.maxPoints} puntos (escala ${t.scale})`,
-          ],
+          ["Evaluación", evaluationText(a, t.scale)],
           ["Entregas tardías", latePolicyText(a.latePolicy, a.latePenaltyPct)],
           ...(!inPersonOnly
             ? ([
@@ -57,6 +56,12 @@ function AssignmentDetails({ data }: { data: StudentAssignment }) {
             : []),
         ]}
       />
+      {a.evaluation === "rubric" && a.rubric && (
+        <div className="grid gap-2">
+          <h2 className="text-sm font-bold">Rúbrica de evaluación</h2>
+          <RubricTable criteria={a.rubric} />
+        </div>
+      )}
       <div className="grid gap-1">
         <h2 className="text-sm font-bold">Instrucciones</h2>
         <p className="whitespace-pre-line break-words text-sm">{a.instructions || "Sin instrucciones adicionales."}</p>
@@ -237,7 +242,10 @@ export function StudentAssignmentPage() {
       <PageHeader title={a.title} description={`${KIND_LABELS[a.kind]} · ${a.course.subject}`} />
       <div className="grid min-w-0 gap-6 lg:grid-cols-2 lg:items-start">
         <AssignmentDetails data={data.data} />
-        <SubmissionPanel data={data.data} institution={institution.data} />
+        <div className="grid min-w-0 gap-4">
+          <StudentGradeCard data={data.data} />
+          <SubmissionPanel data={data.data} institution={institution.data} />
+        </div>
       </div>
     </div>
   );
