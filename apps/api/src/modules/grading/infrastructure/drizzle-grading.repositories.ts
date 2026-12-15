@@ -30,6 +30,7 @@ const toGrade = (r: Row): Grade => ({
   late: r.late,
   penaltyPct: r.penaltyPct,
   needsReview: r.needsReview,
+  pending: r.pending,
   gradedBy: r.gradedBy,
   gradedAt: r.gradedAt,
 });
@@ -54,6 +55,7 @@ const toRow = (g: Grade) => ({
   late: g.late,
   penaltyPct: g.penaltyPct,
   needsReview: g.needsReview,
+  pending: g.pending,
   gradedBy: g.gradedBy,
   gradedAt: g.gradedAt,
 });

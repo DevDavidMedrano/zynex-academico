@@ -45,6 +45,8 @@ export const grades = pgTable(
     late: boolean().notNull().default(false),
     penaltyPct: smallint().notNull().default(0),
     needsReview: boolean().notNull().default(false),
+    /** Examen con preguntas por revisar (o en modo manual): no se publica en lote y no cuenta hasta revisarse. */
+    pending: boolean().notNull().default(false),
     gradedBy: text().notNull(),
     gradedAt: timestamp({ withTimezone: true }).notNull(),
   },

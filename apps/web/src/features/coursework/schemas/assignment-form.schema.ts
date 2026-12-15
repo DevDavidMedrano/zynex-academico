@@ -58,34 +58,78 @@ export function rubricTotal(rubric: { max: number }[]): number {
 const issue = (ctx: z.RefinementCtx, path: string, message: string) =>
   ctx.addIssue({ code: "custom", path: [path], message });
 
+/** Campos de programación y destinatarios que comparten el creador de actividades y el de exámenes. */
+export interface ScheduleFields {
+  publication: "draft" | "scheduled" | "published";
+  publishAt: string;
+  availableFrom: string;
+  dueAt: string;
+  closesAt: string;
+  latePolicy: "allow" | "block" | "penalize";
+  latePenaltyPct: number;
+  recipientsMode: "group" | "students";
+  studentIds: string[];
+}
+
 /**
- * Esquema del formulario para una zona horaria. Repite en el navegador las comprobaciones de fechas que el servidor
- * vuelve a hacer (la fecha límite futura solo se exige al crear o si cambió al editar).
+ * Repite en el navegador las comprobaciones de fechas que el servidor vuelve a hacer (la fecha límite futura solo se
+ * exige al crear o si cambió al editar).
  */
+export function refineSchedule(
+  v: ScheduleFields,
+  ctx: z.RefinementCtx,
+  timeZone: string,
+  originalDueAt: string | null,
+): void {
+  const iso = (value: string) => (value ? localInputToIso(value, timeZone) : null);
+  const due = iso(v.dueAt);
+  if (!due) {
+    issue(ctx, "dueAt", "La fecha límite es obligatoria.");
+    return;
+  }
+  const dueMs = Date.parse(due);
+  const dueChanged = !originalDueAt || Date.parse(originalDueAt) !== dueMs;
+  if (dueChanged && dueMs <= Date.now()) issue(ctx, "dueAt", "La fecha límite ya pasó. Elige una fecha futura.");
+  const from = iso(v.availableFrom);
+  if (!from) issue(ctx, "availableFrom", "Indica desde cuándo está disponible.");
+  else if (Date.parse(from) > dueMs) issue(ctx, "availableFrom", "Debe ser anterior a la fecha límite.");
+  const closes = iso(v.closesAt);
+  if (closes && Date.parse(closes) < dueMs) issue(ctx, "closesAt", "No puede ser anterior a la fecha límite.");
+  if (v.publication === "scheduled") {
+    const publishAt = iso(v.publishAt);
+    if (!publishAt) issue(ctx, "publishAt", "Indica cuándo se publicará.");
+    else if (Date.parse(publishAt) <= Date.now()) issue(ctx, "publishAt", "Debe ser una fecha futura.");
+  }
+  if (v.recipientsMode === "students" && v.studentIds.length === 0) {
+    issue(ctx, "studentIds", "Elige al menos un alumno.");
+  }
+  if (v.latePolicy === "penalize" && !(v.latePenaltyPct >= 1 && v.latePenaltyPct <= 100)) {
+    issue(ctx, "latePenaltyPct", "La penalización debe estar entre 1 y 100 %.");
+  }
+}
+
+/** Fechas y destinatarios del formulario → campos del cuerpo de la petición (ISO con desplazamiento). */
+export function scheduleBody(v: ScheduleFields, timeZone: string) {
+  const iso = (value: string) => (value ? localInputToIso(value, timeZone) : null);
+  return {
+    publication: v.publication,
+    publishAt: v.publication === "scheduled" ? iso(v.publishAt) : null,
+    availableFrom: iso(v.availableFrom) ?? "",
+    dueAt: iso(v.dueAt) ?? "",
+    closesAt: iso(v.closesAt),
+    latePolicy: v.latePolicy,
+    latePenaltyPct: v.latePolicy === "penalize" ? v.latePenaltyPct : 0,
+    recipients:
+      v.recipientsMode === "group"
+        ? { mode: "group" as const }
+        : { mode: "students" as const, studentIds: v.studentIds },
+  };
+}
+
+/** Esquema del formulario de actividades para una zona horaria. */
 export function makeAssignmentFormSchema(timeZone: string, originalDueAt: string | null) {
-  const iso = (v: string) => (v ? localInputToIso(v, timeZone) : null);
   return FormShape.superRefine((v, ctx) => {
-    const due = iso(v.dueAt);
-    if (!due) return issue(ctx, "dueAt", "La fecha límite es obligatoria.");
-    const dueMs = Date.parse(due);
-    const dueChanged = !originalDueAt || Date.parse(originalDueAt) !== dueMs;
-    if (dueChanged && dueMs <= Date.now()) issue(ctx, "dueAt", "La fecha límite ya pasó. Elige una fecha futura.");
-    const from = iso(v.availableFrom);
-    if (!from) issue(ctx, "availableFrom", "Indica desde cuándo está disponible.");
-    else if (Date.parse(from) > dueMs) issue(ctx, "availableFrom", "Debe ser anterior a la fecha límite.");
-    const closes = iso(v.closesAt);
-    if (closes && Date.parse(closes) < dueMs) issue(ctx, "closesAt", "No puede ser anterior a la fecha límite.");
-    if (v.publication === "scheduled") {
-      const publishAt = iso(v.publishAt);
-      if (!publishAt) issue(ctx, "publishAt", "Indica cuándo se publicará.");
-      else if (Date.parse(publishAt) <= Date.now()) issue(ctx, "publishAt", "Debe ser una fecha futura.");
-    }
-    if (v.recipientsMode === "students" && v.studentIds.length === 0) {
-      issue(ctx, "studentIds", "Elige al menos un alumno.");
-    }
-    if (v.latePolicy === "penalize" && !(v.latePenaltyPct >= 1 && v.latePenaltyPct <= 100)) {
-      issue(ctx, "latePenaltyPct", "La penalización debe estar entre 1 y 100 %.");
-    }
+    refineSchedule(v, ctx, timeZone, originalDueAt);
     if (v.evaluation === "rubric") {
       if (v.rubric.length === 0) issue(ctx, "rubric", "Agrega al menos un criterio.");
       v.rubric.forEach((c, i) => {
@@ -100,19 +144,9 @@ export function makeAssignmentFormSchema(timeZone: string, originalDueAt: string
       kind: v.kind,
       title: v.title,
       instructions: v.instructions,
-      publication: v.publication,
-      publishAt: v.publication === "scheduled" ? iso(v.publishAt) : null,
-      availableFrom: iso(v.availableFrom) ?? "",
-      dueAt: iso(v.dueAt) ?? "",
-      closesAt: iso(v.closesAt),
+      ...scheduleBody(v, timeZone),
       submissionModes: v.submissionModes,
       maxAttempts: v.maxAttempts,
-      latePolicy: v.latePolicy,
-      latePenaltyPct: v.latePolicy === "penalize" ? v.latePenaltyPct : 0,
-      recipients:
-        v.recipientsMode === "group"
-          ? { mode: "group" as const }
-          : { mode: "students" as const, studentIds: v.studentIds },
       evaluation: v.evaluation,
       rubric:
         v.evaluation === "rubric"

@@ -37,6 +37,8 @@ export interface Grade {
   penaltyPct: number;
   /** La rúbrica cambió (criterio nuevo) y la nota debe revisarse antes de publicarse otra vez. */
   needsReview: boolean;
+  /** Examen con preguntas por revisar: no cuenta, no se publica en lote y el alumno no la ve hasta revisarse. */
+  pending: boolean;
   gradedBy: string;
   gradedAt: Date;
 }

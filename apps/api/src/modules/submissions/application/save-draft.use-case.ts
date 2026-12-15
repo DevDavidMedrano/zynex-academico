@@ -11,6 +11,9 @@ export class SaveDraftUseCase {
 
   async execute(actor: Actor, assignmentId: string, content: SubmissionContent): Promise<void> {
     const { assignment } = await this.d.assignments.forStudent(actor, assignmentId);
+    if (assignment.submissionModes.includes("quiz")) {
+      throw new SubmissionBlockedError("Este es un examen en línea: preséntalo desde «Exámenes».", { reason: "QUIZ" });
+    }
     await this.d.files.assertOwnReadyFiles(actor, content.fileIds);
     if (content.fileIds.length > (await this.d.limits.maxFiles(actor))) {
       throw new SubmissionBlockedError("Hay más archivos de los permitidos por entrega.");

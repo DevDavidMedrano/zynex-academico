@@ -1,4 +1,4 @@
-import { getRouteApi, Link } from "@tanstack/react-router";
+import { getRouteApi, Link, Navigate } from "@tanstack/react-router";
 import type { InstitutionSettings, Receipt, StudentAssignment, Version } from "@zynex/contracts";
 import { ArrowLeft, Info, MapPin, Receipt as ReceiptIcon, RotateCcw } from "lucide-react";
 import { type ReactNode, useState } from "react";
@@ -236,6 +236,7 @@ export function StudentAssignmentPage() {
     );
   }
   const a = data.data.assignment;
+  if (a.evaluation === "quiz") return <Navigate to="/mis-examenes/$examId" params={{ examId: a.id }} replace />;
   return (
     <div className="grid grid-cols-1 gap-6">
       {back}

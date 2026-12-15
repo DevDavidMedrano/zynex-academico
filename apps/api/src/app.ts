@@ -9,12 +9,15 @@ import type { Env } from "./infrastructure/config/env";
 import type { Database } from "./infrastructure/db/client";
 import { createDbContext } from "./infrastructure/db/db-context";
 import { UuidGenerator } from "./infrastructure/ids/uuid-generator";
+import { NoopScheduler } from "./infrastructure/jobs/noop-scheduler";
+import { CryptoRandomizer } from "./infrastructure/random/crypto-randomizer";
 import { PostgresRateLimiter } from "./infrastructure/rate-limit/postgres-rate-limiter";
 import { createS3Client } from "./infrastructure/storage/s3-client";
 import type { DirectoryUser, UserDirectory } from "./modules/academic";
 import { createAcademicModule } from "./modules/academic/academic.module";
 import type { CourseAccess, GradeHooks, SubmissionActivity } from "./modules/assignments";
 import { createAssignmentsModule } from "./modules/assignments/assignments.module";
+import { createExamsModule } from "./modules/exams/exams.module";
 import { createFilesModule } from "./modules/files/files.module";
 import { createGradingModule } from "./modules/grading/grading.module";
 import { normalizeUsername, type UserAccount } from "./modules/identity";
@@ -27,6 +30,7 @@ import { createErrorHandler, notFoundHandler } from "./presentation/http/error-h
 import { originGuard } from "./presentation/http/origin-guard";
 import { requestLogger } from "./presentation/http/request-logger";
 import type { Actor } from "./shared/kernel/actor";
+import type { JobScheduler } from "./shared/kernel/job-scheduler";
 import type { Logger } from "./shared/kernel/logger";
 
 export interface AppDeps {
@@ -35,13 +39,15 @@ export interface AppDeps {
   db: Database;
   sql: Parameters<typeof createSystemModule>[0]["sql"];
   version: string;
+  /** Trabajos programados (pg-boss en el servidor; sin programador en pruebas, donde basta la comprobación al leer). */
+  jobs?: JobScheduler;
 }
 
 /**
  * Raíz de composición: crea dependencias compartidas y monta cada módulo con su función create<X>Module,
  * en orden de dependencias. Es el único archivo que puede importar *.module.ts.
  */
-export function createApp({ env, logger, db, sql, version }: AppDeps) {
+export function createApp({ env, logger, db, sql, version, jobs = new NoopScheduler() }: AppDeps) {
   const clock = new SystemClock();
   const ids = new UuidGenerator();
   // Un único contexto de BD para todos los módulos: así una importación (academic) que crea usuarios (identity)
@@ -206,6 +212,37 @@ export function createApp({ env, logger, db, sql, version }: AppDeps) {
   gradeHooks = grading.api.hooks;
   gradingApi = grading.api;
 
+  // ---------- Fase 4: exámenes en línea ----------
+  const exams = createExamsModule({
+    dbContext,
+    guards: identity.guards,
+    audit,
+    clock,
+    ids,
+    jobs,
+    random: new CryptoRandomizer(),
+    logger,
+    rateLimiter,
+    assignments: assignments.api,
+    submissions: submissions.api,
+    grades: {
+      saveQuizGrade: grading.api.saveQuizGrade,
+      views: grading.api.gradeViews,
+      teacherGrade: grading.api.teacherGrade,
+      scale: async (actor) => (await settingsOf(actor)).gradeScale,
+    },
+    courses: courseAccess,
+    people: {
+      names: async (institutionId, userIds) =>
+        new Map(
+          (await identity.api.findUsersByIds(institutionId, userIds)).map((u) => [
+            u.id,
+            { fullName: u.fullName, username: u.displayUsername },
+          ]),
+        ),
+    },
+  });
+
   const app = createRouter();
   app.use("*", requestId());
   app.use("*", secureHeaders());
@@ -240,6 +277,7 @@ export function createApp({ env, logger, db, sql, version }: AppDeps) {
   app.route("/api/v1", assignments.router);
   app.route("/api/v1", submissions.router);
   app.route("/api/v1", grading.router);
+  app.route("/api/v1", exams.router);
 
   app.doc31("/api/v1/openapi.json", {
     openapi: "3.1.0",
@@ -251,5 +289,7 @@ export function createApp({ env, logger, db, sql, version }: AppDeps) {
   return Object.assign(app, {
     /** Tareas periódicas idempotentes (las arranca index.ts; con pg-boss pasarán a trabajos programados). */
     maintenance: { purgeStaleUploads: files.purgeStaleUploads },
+    /** Manejadores de trabajos programados (idempotentes). */
+    jobs: { examAutoSubmit: exams.jobs.autoSubmit, examSweep: exams.jobs.sweep },
   });
 }

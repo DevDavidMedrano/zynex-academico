@@ -16,7 +16,8 @@ export const categoryOf = (kind: AssignmentKind): GradeCategory => CATEGORY_BY_K
 
 export type Publication = "draft" | "scheduled" | "published";
 export type LatePolicy = "allow" | "block" | "penalize";
-export type SubmissionMode = "files" | "text" | "links" | "in_person";
+/** `quiz` = examen en línea (se presenta en el módulo de exámenes; no se combina con otras formas). */
+export type SubmissionMode = "files" | "text" | "links" | "in_person" | "quiz";
 export type Evaluation = "numeric" | "qualitative" | "rubric" | "quiz";
 
 /** Criterio de rúbrica de la actividad (puntos en milésimas). */
@@ -87,6 +88,10 @@ export function assertValidAssignment(a: Assignment, now: Date, previous: Pick<A
     else if (a.publishAt.getTime() <= now.getTime()) fail("La publicación programada debe ser en el futuro.");
   }
   if (a.submissionModes.length === 0) fail("Elige al menos una forma de entrega.");
+  const isQuiz = a.evaluation === "quiz";
+  if (isQuiz !== a.submissionModes.includes("quiz") || (isQuiz && a.submissionModes.length !== 1)) {
+    fail("Un examen en línea se presenta solo en línea y no se combina con otras formas de entrega.");
+  }
   if (a.recipients.mode === "students" && a.recipients.studentIds.length === 0) {
     fail("Elige al menos un alumno destinatario.");
   }

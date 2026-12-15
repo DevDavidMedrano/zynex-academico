@@ -1,7 +1,6 @@
-import { getRouteApi, Link } from "@tanstack/react-router";
+import { getRouteApi, Link, Navigate } from "@tanstack/react-router";
 import { ArrowLeft, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Notice } from "@/components/ui/notice";
 import { PageHeader } from "@/components/ui/page-header";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/states";
 import { useCourses } from "@/features/academic/api/academic-api";
@@ -36,20 +35,18 @@ function FormLoader({ assignmentId, defaultCourseId }: { assignmentId?: string; 
     );
   }
   const existing = assignmentId ? assignment.data : undefined;
+  if (existing?.evaluation === "quiz") {
+    return <Navigate to="/examenes/$examId/editar" params={{ examId: existing.id }} replace />;
+  }
   return (
-    <>
-      {existing?.evaluation === "quiz" && (
-        <Notice tone="warning">Esta actividad usa una evaluación que todavía no se puede editar aquí.</Notice>
-      )}
-      <AssignmentForm
-        institution={institution.data}
-        courses={courses.data}
-        terms={terms.data}
-        existing={existing}
-        defaultCourseId={defaultCourseId}
-        hasGrades={Boolean(roster.data?.rows.some((r) => r.grade !== null))}
-      />
-    </>
+    <AssignmentForm
+      institution={institution.data}
+      courses={courses.data}
+      terms={terms.data}
+      existing={existing}
+      defaultCourseId={defaultCourseId}
+      hasGrades={Boolean(roster.data?.rows.some((r) => r.grade !== null))}
+    />
   );
 }
 

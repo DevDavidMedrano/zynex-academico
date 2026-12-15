@@ -31,6 +31,12 @@ import { StudentAssignmentsPage } from "@/features/coursework/components/student
 import { SubmissionReviewPage } from "@/features/coursework/components/submission-review-page";
 import { TeacherAssignmentPage } from "@/features/coursework/components/teacher-assignment-page";
 import { TeacherAssignmentsPage } from "@/features/coursework/components/teacher-assignments-page";
+import { AttemptReviewPage } from "@/features/exams/components/attempt-review-page";
+import { EditExamPage, NewExamPage } from "@/features/exams/components/exam-form-page";
+import { ExamResultsPage } from "@/features/exams/components/exam-results-page";
+import { StudentExamPage } from "@/features/exams/components/student-exam-page";
+import { StudentExamsPage } from "@/features/exams/components/student-exams-page";
+import { TeacherExamsPage } from "@/features/exams/components/teacher-exams-page";
 import { GradebookPage } from "@/features/grading/components/gradebook-page";
 import { GradingInboxPage } from "@/features/grading/components/grading-inbox-page";
 import { MyGradesPage } from "@/features/grading/components/my-grades-page";
@@ -199,6 +205,25 @@ const myGradesRoute = createRoute({
   component: MyGradesPage,
 });
 
+/** Exámenes del docente filtrados por clase (en la URL). */
+const examsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/examenes",
+  staticData: { title: () => "Exámenes" },
+  beforeLoad: requireRole(...TEACHER),
+  validateSearch: z.object({ courseId: z.string().optional().catch(undefined) }),
+  component: TeacherExamsPage,
+});
+
+const newExamRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/examenes/nuevo",
+  staticData: { title: () => "Nuevo examen" },
+  beforeLoad: requireRole(...TEACHER),
+  validateSearch: z.object({ courseId: z.string().optional().catch(undefined) }),
+  component: NewExamPage,
+});
+
 const routeTree = rootRoute.addChildren([
   loginRoute,
   changePasswordRoute,
@@ -225,6 +250,13 @@ const routeTree = rootRoute.addChildren([
     myGradesRoute,
     page("/mis-actividades", () => "Actividades", StudentAssignmentsPage, STUDENT),
     page("/mis-actividades/$assignmentId", () => "Actividad", StudentAssignmentPage, STUDENT),
+    examsRoute,
+    newExamRoute,
+    page("/examenes/$examId/editar", () => "Editar examen", EditExamPage, TEACHER),
+    page("/examenes/$examId/resultados", () => "Resultados del examen", ExamResultsPage, TEACHER),
+    page("/examenes/intentos/$attemptId", () => "Revisar examen", AttemptReviewPage, TEACHER),
+    page("/mis-examenes", () => "Exámenes", StudentExamsPage, STUDENT),
+    page("/mis-examenes/$examId", () => "Examen", StudentExamPage, STUDENT),
   ]),
 ]);
 

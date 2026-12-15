@@ -92,6 +92,8 @@ export const InboxRowSchema = z.object({
   lastSubmittedAt: z.iso.datetime(),
   late: z.boolean(),
   submissionStatus: z.string(),
+  /** Examen en línea: se revisa desde los resultados del examen, no desde la pantalla de la entrega. */
+  isQuiz: z.boolean(),
   grade: z.object({ id: z.string(), value: z.number(), published: z.boolean(), needsReview: z.boolean() }).nullable(),
 });
 export type InboxRow = z.infer<typeof InboxRowSchema>;

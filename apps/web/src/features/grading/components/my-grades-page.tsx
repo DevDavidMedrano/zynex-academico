@@ -112,7 +112,10 @@ function CourseCard({ c }: { c: CourseGrades }) {
           </b>
         </p>
       </div>
-      <Table label={`Ponderación de ${c.course.subject}`} className="text-sm [&_td]:px-1.5 [&_th]:px-1.5 sm:[&_td]:px-2 sm:[&_th]:px-2">
+      <Table
+        label={`Ponderación de ${c.course.subject}`}
+        className="text-sm [&_td]:px-1.5 [&_th]:px-1.5 sm:[&_td]:px-2 sm:[&_th]:px-2"
+      >
         <thead>
           <tr>
             <Th>Categoría</Th>

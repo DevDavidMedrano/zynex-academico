@@ -40,16 +40,34 @@ const SUBMISSION_STATUS_LABELS: Record<string, string> = {
   graded: "Calificada",
 };
 
+const ITEM_CLASS = "flex items-center gap-3 rounded-lg border border-border bg-card px-4 py-3 hover:border-foreground";
+
+/** Los exámenes en línea se revisan desde sus resultados (pregunta por pregunta), no desde la entrega. */
+function InboxLink({ row, onOpen, children }: { row: InboxRow; onOpen: () => void; children: React.ReactNode }) {
+  if (row.isQuiz) {
+    return (
+      <Link to="/examenes/$examId/resultados" params={{ examId: row.assignment.id }} className={ITEM_CLASS}>
+        {children}
+      </Link>
+    );
+  }
+  return (
+    <Link
+      to="/entregas/$submissionId"
+      params={{ submissionId: row.submissionId }}
+      onClick={onOpen}
+      className={ITEM_CLASS}
+    >
+      {children}
+    </Link>
+  );
+}
+
 function InboxItem({ row, onOpen }: { row: InboxRow; onOpen: () => void }) {
   const fmt = useGradeFormat();
   return (
     <li>
-      <Link
-        to="/entregas/$submissionId"
-        params={{ submissionId: row.submissionId }}
-        onClick={onOpen}
-        className="flex items-center gap-3 rounded-lg border border-border bg-card px-4 py-3 hover:border-foreground"
-      >
+      <InboxLink row={row} onOpen={onOpen}>
         <span className="min-w-0 flex-1">
           <span className="block font-semibold">{row.student.fullName}</span>
           <span className="block text-sm text-muted-foreground">
@@ -76,7 +94,7 @@ function InboxItem({ row, onOpen }: { row: InboxRow; onOpen: () => void }) {
           )}
         </span>
         <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
-      </Link>
+      </InboxLink>
     </li>
   );
 }
@@ -257,7 +275,11 @@ export function GradingInboxPage() {
             </p>
             <ul className="grid gap-2">
               {rows.map((r) => (
-                <InboxItem key={r.submissionId} row={r} onOpen={() => setQueue(rows.map((x) => x.submissionId))} />
+                <InboxItem
+                  key={r.submissionId}
+                  row={r}
+                  onOpen={() => setQueue(rows.filter((x) => !x.isQuiz).map((x) => x.submissionId))}
+                />
               ))}
             </ul>
           </div>

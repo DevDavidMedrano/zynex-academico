@@ -20,6 +20,7 @@ import type {
 import { PublishGradesUseCase } from "./application/publish-grades.use-case";
 import { RecalculateForRubricUseCase } from "./application/recalculate-for-rubric.use-case";
 import { SaveGradeUseCase } from "./application/save-grade.use-case";
+import { type QuizGradeInput, SaveQuizGradeUseCase } from "./application/save-quiz-grade.use-case";
 import { SaveRubricTemplateUseCase } from "./application/save-rubric-template.use-case";
 import { UpdateWeightingUseCase } from "./application/update-weighting.use-case";
 import type { RubricCriterion } from "./domain/rubric";
@@ -62,6 +63,7 @@ export function createGradingModule(m: GradingModuleDeps) {
   };
   const recalc = new RecalculateForRubricUseCase(deps);
   const gradeViews = new GetGradeViewsUseCase(deps);
+  const quizGrade = new SaveQuizGradeUseCase(deps);
   const router = createGradingRoutes({
     guards: m.guards,
     getGrade: new GetGradeUseCase(deps),
@@ -84,6 +86,22 @@ export function createGradingModule(m: GradingModuleDeps) {
           recalc.execute(actor, assignmentId, criteria),
       },
       /** Para entregas: notas con su valor en la escala de la escuela (estado del alumno, tabla y detalle). */
+      /** Para exámenes: guarda la nota del mejor intento (pendiente si hay preguntas por revisar). */
+      /** Para exámenes: nota del docente (incluye borrador y observación privada). */
+      teacherGrade: async (institutionId: string, assignmentId: string, studentId: string) => {
+        const g = await grades.findOne(institutionId, assignmentId, studentId);
+        return g
+          ? {
+              feedback: g.feedback,
+              privateNote: g.privateNote,
+              published: g.published,
+              pending: g.pending,
+              gradedBy: g.gradedBy,
+            }
+          : null;
+      },
+      saveQuizGrade: (institutionId: string, actor: Pick<Actor, "userId">, input: QuizGradeInput, at: Date) =>
+        quizGrade.execute(institutionId, actor, input, at),
       gradeViews: (actor: Actor, maxByAssignment: ReadonlyMap<string, number>, studentId?: string) =>
         gradeViews.execute(actor, maxByAssignment, studentId),
     },

@@ -32,7 +32,15 @@ import { RubricEditor } from "./rubric-editor";
 const MAX_RESOURCE_FILES = 10;
 const MAX_RESOURCE_LINKS = 20;
 
-function Section({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
+export function Section({
+  title,
+  description,
+  children,
+}: {
+  title: string;
+  description?: string;
+  children: ReactNode;
+}) {
   return (
     <Card className="grid min-w-0 gap-4">
       <div>
@@ -44,7 +52,7 @@ function Section({ title, description, children }: { title: string; description?
   );
 }
 
-function RecipientsPicker({
+export function RecipientsPicker({
   courseId,
   value,
   onChange,
@@ -381,7 +389,7 @@ export function AssignmentForm({
                   disabled: hasGrades && field.value !== "qualitative",
                 },
                 { value: "rubric", label: "Rúbrica", disabled: hasGrades && field.value !== "rubric" },
-                { value: "quiz", label: "Examen en línea", disabled: true, hint: "Próximamente" },
+                { value: "quiz", label: "Examen en línea", disabled: true, hint: "Se crea desde «Exámenes»" },
               ]}
             />
           )}

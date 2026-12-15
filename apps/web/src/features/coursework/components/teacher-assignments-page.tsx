@@ -131,8 +131,9 @@ export function TeacherAssignmentsPage() {
           {sorted.map((a) => (
             <li key={a.id}>
               <Link
-                to="/actividades/$assignmentId"
-                params={{ assignmentId: a.id }}
+                // Un examen en línea abre sus resultados (se edita en «Exámenes»).
+                to={a.evaluation === "quiz" ? "/examenes/$examId/resultados" : "/actividades/$assignmentId"}
+                params={{ assignmentId: a.id, examId: a.id }}
                 className="flex items-center gap-3 rounded-lg border border-border bg-card px-4 py-3 shadow-sm transition-colors hover:border-foreground"
               >
                 <span className="min-w-0 flex-1">

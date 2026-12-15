@@ -36,6 +36,7 @@ export const MODE_LABELS = {
   text: "Respuesta escrita",
   links: "Enlaces",
   in_person: "Actividad presencial",
+  quiz: "Examen en línea",
 } as const;
 
 export const LATE_POLICY_LABELS = { allow: "Permitir", block: "Bloquear", penalize: "Penalizar" } as const;

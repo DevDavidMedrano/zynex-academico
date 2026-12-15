@@ -27,6 +27,7 @@ export class PublishGradesUseCase {
         return (
           !g.published &&
           !g.needsReview &&
+          !g.pending &&
           s?.status !== "exempt" &&
           !isStaleGrade(g.gradedVersion, s?.versions.length || null)
         );

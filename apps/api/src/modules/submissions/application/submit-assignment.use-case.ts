@@ -37,6 +37,9 @@ export class SubmitAssignmentUseCase {
     idempotencyKey: string | null,
   ): Promise<ReceiptDto> {
     const { assignment } = await this.d.assignments.forStudent(actor, assignmentId);
+    if (assignment.submissionModes.includes("quiz")) {
+      throw new SubmissionBlockedError("Este es un examen en línea: preséntalo desde «Exámenes».", { reason: "QUIZ" });
+    }
     await this.d.rateLimiter.consume(`submit:${actor.userId}:${assignmentId}`, SUBMISSIONS_PER_MINUTE, 60);
     const maxFiles = await this.d.limits.maxFiles(actor);
     await this.d.files.assertOwnReadyFiles(actor, content.fileIds);

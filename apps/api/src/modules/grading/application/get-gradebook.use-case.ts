@@ -52,7 +52,7 @@ export class GetGradebookUseCase {
           const s = subOf.get(key(a.id, id)) ?? null;
           const g = gradeOf.get(key(a.id, id));
           if (s?.status === "exempt") return { assignmentId: a.id, value: null, draft: false, mark: "EX" as const };
-          if (g) {
+          if (g && !g.pending) {
             return {
               assignmentId: a.id,
               value: normalizedGrade(g, a.maxPointsMilli, settings.gradeScale),

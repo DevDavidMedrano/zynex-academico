@@ -64,6 +64,7 @@ export class ListInboxUseCase {
             lastSubmittedAt: last.submittedAt.toISOString(),
             late: last.late,
             submissionStatus: s.status,
+            isQuiz: a.evaluation === "quiz",
             grade: g
               ? {
                   id: g.id,

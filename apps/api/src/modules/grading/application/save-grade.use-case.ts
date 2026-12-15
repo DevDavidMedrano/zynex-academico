@@ -45,6 +45,9 @@ export class SaveGradeUseCase {
         studentId: input.studentId,
       });
       if (submission?.status === "exempt") throw new GradeNotAllowedError("El alumno está exento de esta actividad.");
+      if (assignment.evaluation === "quiz") {
+        throw new GradeNotAllowedError("Los exámenes en línea se califican desde la revisión del examen.");
+      }
 
       const max = assignment.maxPointsMilli;
       let pointsMilli: number;
@@ -84,6 +87,7 @@ export class SaveGradeUseCase {
         gradedVersion: last?.number ?? null,
         ...penalty,
         needsReview: false,
+        pending: false,
         gradedBy: actor.userId,
         gradedAt: now,
       };

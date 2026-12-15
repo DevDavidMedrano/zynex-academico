@@ -1,4 +1,4 @@
-import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
+import { getRouteApi, Link, Navigate, useNavigate } from "@tanstack/react-router";
 import type { Assignment, RosterRow } from "@zynex/contracts";
 import { AlarmClock, ArrowLeft, Ban, Eye, Pencil, PencilLine, Trash2, Undo2, Users } from "lucide-react";
 import { type ReactNode, useState } from "react";
@@ -265,6 +265,8 @@ export function TeacherAssignmentPage() {
     );
   }
   const a = assignment.data;
+  // Los exámenes en línea se administran en su propia pantalla.
+  if (a.evaluation === "quiz") return <Navigate to="/examenes/$examId/resultados" params={{ examId: a.id }} replace />;
   const rows = roster.data?.rows ?? [];
   const exempt = rows.filter((r) => r.status === "exempt").length;
   const submitted = rows.filter((r) => r.versions > 0).length;

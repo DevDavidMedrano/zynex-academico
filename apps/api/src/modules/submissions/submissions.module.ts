@@ -16,6 +16,7 @@ import type {
   SubmissionFiles,
   SubmissionLimits,
 } from "./application/ports/collaborators.port";
+import { RecordQuizVersionUseCase } from "./application/record-quiz-version.use-case";
 import { RequestRevisionUseCase } from "./application/request-revision.use-case";
 import { SaveDraftUseCase } from "./application/save-draft.use-case";
 import { SetExemptionUseCase } from "./application/set-exemption.use-case";
@@ -53,6 +54,7 @@ export function createSubmissionsModule(m: SubmissionsModuleDeps) {
     ids: m.ids,
     rateLimiter: m.rateLimiter,
   };
+  const recordQuizVersion = new RecordQuizVersionUseCase(deps);
   const router = createSubmissionsRoutes({
     guards: m.guards,
     listMine: new ListMyAssignmentsUseCase(deps),
@@ -75,6 +77,11 @@ export function createSubmissionsModule(m: SubmissionsModuleDeps) {
         (await repo.studentsWithVersions(institutionId, assignmentId)).length > 0,
       studentsWithVersions: (institutionId: string, assignmentId: string) =>
         repo.studentsWithVersions(institutionId, assignmentId),
+      /** Para exámenes: versión con folio de un intento enviado. */
+      recordQuizVersion: (
+        institutionId: string,
+        input: { assignmentId: string; studentId: string; attemptId: string; late: boolean; submittedAt: Date },
+      ) => recordQuizVersion.execute(institutionId, input),
       /** Para calificación: entregas (con versiones) y el estado que cambia al calificar. */
       list: (institutionId: string, filter: { assignmentIds: readonly string[]; studentId?: string }) =>
         repo.list(institutionId, filter),

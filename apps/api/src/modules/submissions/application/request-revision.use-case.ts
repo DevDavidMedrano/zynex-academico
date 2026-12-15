@@ -12,7 +12,11 @@ export class RequestRevisionUseCase {
 
   async execute(actor: Actor, submissionId: string, input: { instructions: string; dueAt: string }): Promise<void> {
     await this.d.uow.run(async () => {
-      const { submission } = await submissionForTeacher(this.d, actor, submissionId);
+      const { submission, assignment } = await submissionForTeacher(this.d, actor, submissionId);
+      // Decisión del usuario: los exámenes no admiten corrección; se rigen por sus intentos y fechas.
+      if (assignment.submissionModes.includes("quiz")) {
+        throw new SubmissionBlockedError("Los exámenes no admiten corrección; ajusta los intentos del examen.");
+      }
       if (submission.versions.length === 0 || submission.status === "exempt") {
         throw new SubmissionBlockedError("Solo se puede pedir corrección de una entrega enviada.");
       }

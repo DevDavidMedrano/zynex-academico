@@ -5,6 +5,7 @@ import {
   CalendarRange,
   ClipboardCheck,
   FileUp,
+  GraduationCap,
   Presentation,
   School,
   Settings,
@@ -121,6 +122,12 @@ export function HomePage() {
               icon: <BookOpen className="size-5" />,
             },
             {
+              to: "/examenes",
+              label: "Exámenes",
+              description: "Exámenes en línea y sus resultados",
+              icon: <GraduationCap className="size-5" />,
+            },
+            {
               to: "/evaluaciones",
               label: "Evaluaciones",
               description: "Calificar entregas y publicar notas",
@@ -146,6 +153,12 @@ export function HomePage() {
                 label: "Actividades",
                 description: "Tus tareas y entregas",
                 icon: <ClipboardCheck className="size-5" />,
+              },
+              {
+                to: "/mis-examenes",
+                label: "Exámenes",
+                description: "Tus exámenes en línea",
+                icon: <GraduationCap className="size-5" />,
               },
               {
                 to: "/mis-calificaciones",
@@ -204,9 +217,7 @@ export function HomePage() {
       {me.role === "student" && <StudentUpcomingDeadlines />}
       {links.length > 0 && <QuickLinks links={links} />}
       {me.role !== "institution_admin" && (
-        <p className="text-sm text-muted-foreground">
-          Exámenes en línea y asistencia estarán disponibles en las próximas versiones.
-        </p>
+        <p className="text-sm text-muted-foreground">La asistencia estará disponible en una próxima versión.</p>
       )}
     </div>
   );

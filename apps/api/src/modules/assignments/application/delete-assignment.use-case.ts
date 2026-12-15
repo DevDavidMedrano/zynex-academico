@@ -10,9 +10,12 @@ export class DeleteAssignmentUseCase {
     private readonly access: AssignmentAccess,
   ) {}
 
-  async execute(actor: Actor, id: string): Promise<void> {
+  async execute(actor: Actor, id: string, { fromExams = false }: { fromExams?: boolean } = {}): Promise<void> {
     await this.d.uow.run(async () => {
       const { assignment } = await this.access.forTeacher(actor, id);
+      if (assignment.evaluation === "quiz" && !fromExams) {
+        throw new AssignmentLockedError("Este es un examen en línea: bórralo desde «Exámenes».");
+      }
       if (await this.d.activity.hasSubmissions(actor.institutionId, id)) {
         throw new AssignmentLockedError("La actividad tiene entregas y no se puede borrar.");
       }

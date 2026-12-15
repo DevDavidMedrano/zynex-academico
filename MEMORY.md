@@ -120,6 +120,27 @@ Actualiza este archivo al terminar cada tarea relevante (decisión nueva, cambio
   de `app.ts` (+ ADR breve); `weightings.getMany` y `Map`/`Set` en `GetMyGrades`/concentrado; `forTeacherMany` y
   `setStatusMany` en la publicación en lote; paginación de la bandeja; un solo tipo de categoría (`GradeCategory`) y una sola
   validación de rúbrica (hoy en assignments y grading); `qualitativePointsMilli` con enteros; tipar `gradeScale` como 10|100.
+- **2026-12-15 — Fase 4 (decisiones del usuario).** Varios intentos: cuenta **la nota más alta**. El alumno ve las
+  respuestas correctas **solo con la nota publicada y después de la fecha límite** (el docente puede ocultarlas siempre).
+  Palabras clave por **palabra o frase completa** (sin acentos ni mayúsculas). **No** hay «Solicitar corrección» en exámenes.
+- **2026-12-15 — Fase 4 (valores por defecto del director).** Un intento en curso también bloquea editar preguntas; el
+  intento es tardío si **empezó** después de la fecha límite; gracia de 10 s para respuestas que llegan tras el fin;
+  publicación del examen «al calificar» o «en lote» (visibilidad individual/conjunto); no se borra un examen con intentos;
+  puntos exactos en milésimas (selección múltiple sin redondear a centésimas; abiertas por claves al medio punto, como la
+  beta); modo manual deja la nota pendiente (fuera del lote). Envío automático con **pg-boss** (aprobado en AGENTS) más
+  comprobación al leer o guardar el intento.
+- **2026-12-15 — Fase 4: integridad tras las revisiones.** Las correctas se revelan solo cuando el examen **cerró para
+  todos** (`examClosesAt`: cierre definitivo, o fecha límite si bloquea tardías) + 10 s de gracia; con tardías permitidas y
+  sin cierre nunca se revelan (la revisión de seguridad encontró que, con «tras la fecha límite» literal, un alumno con más
+  intentos o un compañero aún presentando podía ver las correctas). Envío automático en `endsAt + 10 s` (trabajo pg-boss,
+  barrido ordenado y tolerante a errores, y al leer/guardar/iniciar). El cierre de un intento vencido se confirma en su
+  propia transacción antes de responder con error. Iniciar intentos se serializa con un bloqueo consultivo por alumno y
+  examen. La nota del examen se liga a la última versión enviada (cuenta el mejor intento) y un intento del alumno no
+  publica ni despublica una nota que el docente ya tocó. Solo las rutas de exámenes aceptan actividades de tipo examen.
+- **Pendientes Fase 4 (bajos):** con intentos ilimitados y publicación automática, un alumno podría deducir respuestas
+  probando (avisar al docente o mostrar la nota hasta el cierre); exigir duración o cierre cuando se permiten tardías;
+  carrera entre editar preguntas e iniciar un intento (bloquear `quizzes` FOR UPDATE); `teacherGrades` en lote y
+  `recipientIdsMany`; estados del alumno/resultados como funciones de dominio; renombrar `Attempt` → `QuizAttempt`.
 - **Pendientes de seguridad (revisión Fase 1, bajos):** llaves foráneas compuestas `(institution_id, id)` en courses/enrollments y
   ADR de RLS (§14.3); `SELECT … FOR UPDATE` al quitar el último admin (carrera); no enviar el número de empleado del docente al
   alumno; retención de bitácora y limpieza de sesiones vencidas; sesión más corta para alumnos si el cliente lo pide; hashes de la
@@ -187,10 +208,24 @@ Actualiza este archivo al terminar cada tarea relevante (decisión nueva, cambio
 - Verificado: lint, typecheck, depcruise (226 módulos), 81 pruebas, build; pantallas en navegador a 1440/390/360 px.
 - Datos de prueba: «PRUEBA UI rúbrica», «PRUEBA UI cualitativa» (Matemáticas A), plantilla «PRUEBA UI plantilla», notas de
   Juan/María y una entrega de María (folio ZX-2026-000049).
-- Por decidir con el usuario: ¿el rojo «reprobado» compara el valor redondeado que se ve (5.96 → «6.0» aprobado) o el
-  exacto (como la beta)? ¿El final del concentrado del docente incluye borradores (como la beta) o solo publicadas?
-- Siguiente: **Fase 4 — exámenes en línea** (creador, intentos con reloj en el servidor, envío automático con pg-boss,
-  calificación automática; respuestas correctas nunca al cliente).
+- Fase 3 en commit 4412bdc. Por decidir con el usuario (se conserva el comportamiento de la beta mientras tanto): ¿el rojo
+  «reprobado» compara el valor redondeado que se ve (5.96 → «6.0» aprobado) o el exacto? ¿El final del concentrado del
+  docente incluye borradores o solo publicadas?
+## Estado (2026-12-15) — Fase 4 terminada (rama `feat/fase-4-examenes`, sin commit)
+
+- API: módulo `exams` (cuestionario con única/múltiple/abierta, intentos con reloj del servidor, autoguardado, envío
+  manual y automático con pg-boss + barrido + comprobación al leer, calificación automática, revisión manual, resultados).
+  Actividad `evaluation = quiz` solo desde exámenes. Notas `pending`. Migración 0007. pg-boss crea sus colas en el esquema
+  `pgboss` al arrancar la API.
+- Web (`features/exams`): docente `/examenes` (lista, creador/editor con preguntas, resultados con exentar, revisión de
+  intento); alumno `/mis-examenes` (lista y presentar con temporizador del servidor, autoguardado, comprobante y revisión).
+  La bandeja «Evaluaciones» enlaza los exámenes a sus resultados.
+- Revisiones: arquitecto (2 bloqueantes corregidos: edición con intentos y envío deshecho) y seguridad (1 crítico corregido:
+  revelar correctas solo con el examen cerrado para todos; medios corregidos). Verificado: lint, typecheck, depcruise (265),
+  100 pruebas, build; flujo completo en navegador a 1280/390/360 px, incluido el envío por tiempo.
+- Datos de prueba: examen «PRUEBA UI Examen fracciones» (Matemáticas A) con intentos de ZX-2026-0001 y 0002.
+- Sin probar en navegador: revisión de correctas del alumno tras el cierre, publicación programada, modo manual desde la UI.
+- Siguiente: **Fase 5 — asistencia, avisos y mensajes, notificaciones, reportes y calendario** (y exportaciones).
 
 ## Pendientes de decidir (con el cliente)
 

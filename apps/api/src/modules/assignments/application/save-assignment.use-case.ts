@@ -30,7 +30,7 @@ export interface AssignmentInput {
   latePolicy: LatePolicy;
   latePenaltyPct: number;
   recipients: { mode: "group" } | { mode: "students"; studentIds: string[] };
-  evaluation: "numeric" | "qualitative" | "rubric";
+  evaluation: "numeric" | "qualitative" | "rubric" | "quiz";
   maxPoints: number;
   rubric: { id?: string; name: string; description: string; max: number }[] | null;
   links: { title: string; url: string }[];
@@ -67,11 +67,23 @@ export class SaveAssignmentUseCase {
     return { maxPointsMilli: rubric.reduce((s, c) => s + c.maxMilli, 0), rubric };
   }
 
-  async execute(actor: Actor, input: AssignmentInput, id?: string): Promise<AssignmentDto> {
+  /**
+   * `fromExams`: solo el módulo de exámenes crea o edita actividades de tipo examen en línea (sus puntos son la suma de
+   * las preguntas y se guardan junto con el cuestionario en la misma transacción).
+   */
+  async execute(
+    actor: Actor,
+    input: AssignmentInput,
+    id?: string,
+    { fromExams = false }: { fromExams?: boolean } = {},
+  ): Promise<AssignmentDto> {
     assertRole(actor, "teacher");
     const now = this.d.clock.now();
     return this.d.uow.run(async () => {
       const previous = id ? (await this.access.forTeacher(actor, id)).assignment : null;
+      if (!fromExams && (input.evaluation === "quiz" || previous?.evaluation === "quiz")) {
+        throw new AssignmentLockedError("Este es un examen en línea: créalo o edítalo desde «Exámenes».");
+      }
       const [course] = await this.d.courses.courses(actor.institutionId, { courseIds: [input.courseId] });
       if (!course || course.teacherId !== actor.userId) throw new NotFoundError("Clase no encontrada.");
       if (!(await this.d.terms.termIds(actor)).includes(input.termId)) {

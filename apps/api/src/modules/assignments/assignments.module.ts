@@ -16,7 +16,7 @@ import type {
   SubmissionActivity,
   TermAccess,
 } from "./application/ports/collaborators.port";
-import { SaveAssignmentUseCase } from "./application/save-assignment.use-case";
+import { type AssignmentInput, SaveAssignmentUseCase } from "./application/save-assignment.use-case";
 import { toStudentAssignmentDto } from "./application/to-student-assignment-dto";
 import { isVisible } from "./domain/assignment";
 import { DrizzleAssignmentRepository } from "./infrastructure/drizzle-assignment.repository";
@@ -50,12 +50,15 @@ export function createAssignmentsModule(m: AssignmentsModuleDeps) {
     ids: m.ids,
   };
   const access = new AssignmentAccess(deps);
+  const save = new SaveAssignmentUseCase(deps, access);
+  const getTeacherAssignment = new GetTeacherAssignmentUseCase(deps, access);
+  const remove = new DeleteAssignmentUseCase(deps, access);
   const router = createAssignmentsRoutes({
     guards: m.guards,
     list: new ListTeacherAssignmentsUseCase(deps),
-    get: new GetTeacherAssignmentUseCase(deps, access),
-    save: new SaveAssignmentUseCase(deps, access),
-    remove: new DeleteAssignmentUseCase(deps, access),
+    get: getTeacherAssignment,
+    save,
+    remove,
     download: new GetResourceDownloadUseCase(deps, access),
   });
   return {
@@ -69,6 +72,13 @@ export function createAssignmentsModule(m: AssignmentsModuleDeps) {
       listForCourses: (institutionId: string, courseIds: readonly string[]) =>
         deps.assignments.list(institutionId, { courseIds }),
       isVisible,
+      /** Para exámenes: crear, editar y borrar la actividad de tipo examen en línea. */
+      saveQuiz: (actor: Actor, input: AssignmentInput, id?: string) =>
+        save.execute(actor, input, id, { fromExams: true }),
+      deleteQuiz: (actor: Actor, id: string) => remove.execute(actor, id, { fromExams: true }),
+      teacherDto: (actor: Actor, id: string) => getTeacherAssignment.execute(actor, id),
+      /** Solo para trabajos programados (sin sesión): la institución viene del propio registro del trabajo. */
+      findForJob: (institutionId: string, id: string) => deps.assignments.findById(institutionId, id),
       /** Actividad para el alumno con su vista permitida (incluye el material de apoyo). */
       forStudent: async (actor: Actor, id: string) => {
         const { assignment, course } = await access.forStudent(actor, id);
