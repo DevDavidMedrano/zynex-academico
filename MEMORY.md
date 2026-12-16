@@ -250,7 +250,7 @@ Actualiza este archivo al terminar cada tarea relevante (decisión nueva, cambio
 - Sin probar en navegador: revisión de correctas del alumno tras el cierre, publicación programada, modo manual desde la UI.
 - Fase 4 en commit c5c3324.
 
-## Estado (2026-12-15) — Fase 5 terminada: v1.0 completa (rama `feat/fase-5-seguimiento`, sin commit)
+## Estado (2026-12-15) — Fase 5 terminada: v1.0 completa (rama `feat/fase-5-seguimiento`, commit 16bef7f)
 
 - API: módulos `attendance` (pase de lista sin fechas futuras con bitácora, % por periodo, vista del alumno),
   `messaging` (avisos de clase e institucionales, mensajes docente ↔ alumno con privacidad por docente, notificaciones y
