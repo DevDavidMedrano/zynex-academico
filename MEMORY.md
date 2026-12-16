@@ -249,7 +249,7 @@ Actualiza este archivo al terminar cada tarea relevante (decisión nueva, cambio
 - Datos de prueba: examen «PRUEBA UI Examen fracciones» (Matemáticas A) con intentos de ZX-2026-0001 y 0002.
 - Sin probar en navegador: revisión de correctas del alumno tras el cierre, publicación programada, modo manual desde la UI.
 - Fase 4 en commit c5c3324.
-- **2026-12-15 — `main`** = v1.0 completa (fases 0–5, avance rápido a ebcc888). Las ramas `feat/fase-*` se conservan (solo locales). Remoto: `origin` = github.com/DevDavidMedrano/zynex-academico (privado).
+- **2026-12-15 — `main`** = v1.0 completa (fases 0–5, avance rápido a ebcc888). Las ramas `feat/fase-*` se conservan (también en GitHub). Remoto: `origin` = github.com/DevDavidMedrano/zynex-academico (privado).
 
 ## Estado (2026-12-15) — Fase 5 terminada: v1.0 completa (rama `feat/fase-5-seguimiento`, commit 16bef7f)
 
