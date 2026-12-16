@@ -27,6 +27,12 @@ const EnvSchema = z.object({
   S3_ACCESS_KEY: z.string().min(1),
   S3_SECRET_KEY: z.string().min(8),
   S3_BUCKET: z.string().min(3),
+  /**
+   * Base por la que el navegador llega al almacenamiento, si no es S3_ENDPOINT (p. ej. `/s3` a través del proxy de la
+   * web en Codespaces). Las URL firmadas se firman con S3_ENDPOINT y solo cambia su origen; el proxy debe reenviar
+   * con el host de S3_ENDPOINT.
+   */
+  S3_PUBLIC_URL: z.string().default(""),
   BETTER_AUTH_SECRET: z.string().min(32, "Debe tener al menos 32 caracteres."),
   BETTER_AUTH_URL: z.url(),
   /** IPs de proxies de confianza separadas por comas (vacío en desarrollo). Solo de ellas se acepta X-Real-IP. */

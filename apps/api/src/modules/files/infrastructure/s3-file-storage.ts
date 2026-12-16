@@ -21,7 +21,17 @@ export class S3FileStorage implements FileStorage {
   constructor(
     private readonly s3: S3Client,
     private readonly bucket: string,
+    /** Reescribe el origen de las URL firmadas para el navegador (ver S3_PUBLIC_URL). */
+    private readonly publicUrl?: { internal: string; public: string },
   ) {}
+
+  private forBrowser(url: string): string {
+    const p = this.publicUrl;
+    if (!p?.public) return url;
+    const trim = (s: string) => (s.endsWith("/") ? s.slice(0, -1) : s);
+    const internal = trim(p.internal);
+    return url.startsWith(internal) ? trim(p.public) + url.slice(internal.length) : url;
+  }
 
   async presignUpload(
     key: string,
@@ -42,7 +52,10 @@ export class S3FileStorage implements FileStorage {
       expiresIn,
       signableHeaders: new Set(["content-type", "content-length", "content-disposition"]),
     });
-    return { url, headers: { "Content-Type": meta.contentType, "Content-Disposition": disposition } };
+    return {
+      url: this.forBrowser(url),
+      headers: { "Content-Type": meta.contentType, "Content-Disposition": disposition },
+    };
   }
 
   async size(key: string) {
@@ -89,7 +102,7 @@ export class S3FileStorage implements FileStorage {
       ResponseContentDisposition: attachmentDisposition(fileName),
       ResponseContentType: contentType,
     });
-    return getSignedUrl(this.s3, command, { expiresIn });
+    return this.forBrowser(await getSignedUrl(this.s3, command, { expiresIn }));
   }
 
   async delete(key: string) {

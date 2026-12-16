@@ -18,6 +18,7 @@ export interface FilesModuleDeps {
   guards: AuthGuards;
   s3: S3Client;
   bucket: string;
+  publicUrl?: { internal: string; public: string };
   limits: UploadLimitsProvider;
   clock: Clock;
   ids: IdGenerator;
@@ -25,10 +26,20 @@ export interface FilesModuleDeps {
 }
 
 /** Archivos privados en S3: subida con URL firmada, verificación en el servidor y descarga temporal. */
-export function createFilesModule({ dbContext, guards, s3, bucket, limits, clock, ids, rateLimiter }: FilesModuleDeps) {
+export function createFilesModule({
+  dbContext,
+  guards,
+  s3,
+  bucket,
+  publicUrl,
+  limits,
+  clock,
+  ids,
+  rateLimiter,
+}: FilesModuleDeps) {
   const deps = {
     files: new DrizzleFileRepository(dbContext),
-    storage: new S3FileStorage(s3, bucket),
+    storage: new S3FileStorage(s3, bucket, publicUrl),
     limits,
     clock,
     ids,

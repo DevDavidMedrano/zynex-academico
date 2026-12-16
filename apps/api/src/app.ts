@@ -114,6 +114,7 @@ export function createApp({ env, logger, db, sql, version, jobs = new NoopSchedu
       secretAccessKey: env.S3_SECRET_KEY,
     }),
     bucket: env.S3_BUCKET,
+    publicUrl: { internal: env.S3_ENDPOINT, public: env.S3_PUBLIC_URL },
     limits: { get: async (actor) => settingsOf(actor) },
     clock,
     ids,

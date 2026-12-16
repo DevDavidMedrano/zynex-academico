@@ -271,6 +271,11 @@ Actualiza este archivo al terminar cada tarea relevante (decisión nueva, cambio
 - Siguiente (fuera de v1.0): despliegue (proveedor, dominio, HTTPS, respaldos), decisiones pendientes con el cliente (arriba),
   equipos en actividades, análisis por pregunta de exámenes, panel de plataforma para varias escuelas.
 
+- **2026-12-15 — Codespaces (demostración).** `.devcontainer/` (Node 24 + Docker): `setup.sh` una vez (pnpm, infra,
+  migraciones, seed) y `start.sh` al abrir (`pnpm dev`, puerto 5180 público). `.env` se genera con la URL del Codespace
+  y un secreto propio. Nueva variable opcional `S3_PUBLIC_URL` (`/s3`): las URL firmadas se firman con `S3_ENDPOINT` y
+  el navegador las usa por el proxy `/s3` de Vite (mismo origen). Probado localmente con `/s3`; en Codespaces lo prueba el usuario.
+
 ## Pendientes de decidir (con el cliente)
 
 - ¿Grupo base del alumno (atajo para inscribir en bloque)? ¿Co-docencia (dos docentes en una clase)? Hoy: no.

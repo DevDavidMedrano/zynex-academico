@@ -22,6 +22,17 @@ pnpm dev                  # API http://localhost:3080 · Web http://localhost:51
 - Documentación OpenAPI: http://localhost:3080/api/v1/openapi.json.
 - Puertos propios (3080/5180) para no chocar con otros proyectos locales que usan 3000/5173/5174.
 
+## Probar en GitHub Codespaces
+
+1. En GitHub: **Code → Codespaces → Create codespace on main**.
+2. La primera vez instala dependencias, levanta PostgreSQL y el almacenamiento, aplica migraciones y carga los datos
+   ficticios (unos minutos). Después arranca la app sola y abre la pestaña del puerto **5180**.
+3. Para compartir el enlace, el puerto 5180 debe ser **público** (el script lo intenta; si no, en la pestaña «Puertos»:
+   clic derecho → Visibilidad del puerto → Pública).
+4. Usuarios de prueba: `ADMIN-001`, `DOC-0142`, `DOC-0157`, `ZX-2026-0001`…`0010`, contraseña `SEED_PASSWORD` de `.env.example`.
+
+Es solo para demostración: el enlace vive mientras el Codespace está encendido y usa datos ficticios.
+
 ## Comandos
 | Comando | Qué hace |
 |---|---|
