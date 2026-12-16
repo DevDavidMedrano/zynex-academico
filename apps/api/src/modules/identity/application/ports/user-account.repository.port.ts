@@ -24,6 +24,8 @@ export interface UserAccountRepository {
   list(institutionId: string, filter: UserListFilter, page: Page): Promise<{ items: UserAccount[]; total: number }>;
   findByUsernames(institutionId: string, usernames: readonly string[]): Promise<UserAccount[]>;
   countActiveAdmins(institutionId: string): Promise<number>;
+  /** Ids de usuarios activos de la escuela con esos roles (destinatarios de avisos institucionales). */
+  activeIds(institutionId: string, roles: readonly Role[]): Promise<string[]>;
   create(account: UserAccount, email: string, passwordHash: string): Promise<void>;
   update(account: UserAccount): Promise<void>;
   getPasswordHash(userId: string): Promise<string | null>;

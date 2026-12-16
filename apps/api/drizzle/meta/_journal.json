@@ -57,6 +57,34 @@
       "when": 1797374740978,
       "tag": "0007_exams",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797377189047,
+      "tag": "0008_followup",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797377622296,
+      "tag": "0009_backfill_notices",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797377634294,
+      "tag": "0010_fix_scheduled_notices",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797377928489,
+      "tag": "0011_message_teacher",
+      "breakpoints": true
     }
   ]
 }

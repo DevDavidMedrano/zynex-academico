@@ -1,7 +1,7 @@
 import type { Actor } from "../../../shared/kernel/actor";
 import { fromMilli } from "../../../shared/kernel/decimal";
 import { frozenPenalty, type Grade } from "../domain/grade";
-import type { GradingDeps } from "./grading.deps";
+import { type GradingDeps, notifyPublished } from "./grading.deps";
 
 export interface QuizGradeInput {
   assignmentId: string;
@@ -13,6 +13,8 @@ export interface QuizGradeInput {
   latePenaltyPct: number;
   pending: boolean;
   publish: boolean;
+  /** Título del examen (para el aviso al alumno). */
+  title: string;
   /** Si no se envían, se conservan los de la nota anterior. */
   feedback?: string;
   privateNote?: string;
@@ -47,6 +49,7 @@ export class SaveQuizGradeUseCase {
       gradedAt: at,
     };
     grade.id = await this.d.grades.save(grade);
+    if (published && !previous?.published) await notifyPublished(this.d, institutionId, [input.studentId], input.title);
     // En exámenes la entrega no cambia de estado al calificar: se pueden presentar más intentos (cuenta el mejor).
     await this.d.audit.record({
       institutionId,

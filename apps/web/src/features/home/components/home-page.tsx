@@ -1,15 +1,20 @@
 import { Link, type LinkProps } from "@tanstack/react-router";
 import {
   ArrowRight,
+  BarChart3,
   BookOpen,
+  CalendarDays,
   CalendarRange,
   ClipboardCheck,
   FileUp,
   GraduationCap,
+  Megaphone,
+  MessageSquare,
   Presentation,
   School,
   Settings,
   Star,
+  UserCheck,
   Users,
 } from "lucide-react";
 import type { ReactNode } from "react";
@@ -22,6 +27,7 @@ import {
 } from "@/features/coursework/components/upcoming-deadlines";
 import { useInstitution, useTerms } from "@/features/institution/api/institution-api";
 import { useTerminology } from "@/features/institution/lib/use-terminology";
+import { TeacherFollowUpCards } from "@/features/reports/components/teacher-follow-up-cards";
 import { ROLE_LABELS } from "@/lib/labels";
 
 interface QuickLink {
@@ -95,6 +101,12 @@ export function HomePage() {
             icon: <Presentation className="size-5" />,
           },
           {
+            to: "/avisos",
+            label: "Avisos",
+            description: "Avisos institucionales para toda la escuela",
+            icon: <Megaphone className="size-5" />,
+          },
+          {
             to: "/importar",
             label: "Importar",
             description: "Carga masiva desde CSV",
@@ -139,6 +151,30 @@ export function HomePage() {
               description: "Concentrado y ponderación",
               icon: <Star className="size-5" />,
             },
+            {
+              to: "/asistencia",
+              label: "Asistencia",
+              description: "Pase de lista y resumen por periodo",
+              icon: <UserCheck className="size-5" />,
+            },
+            {
+              to: "/avisos",
+              label: "Avisos y mensajes",
+              description: "Avisos a tus clases y mensajes con alumnos",
+              icon: <MessageSquare className="size-5" />,
+            },
+            {
+              to: "/calendario",
+              label: "Calendario",
+              description: "Fechas límite de tus clases",
+              icon: <CalendarDays className="size-5" />,
+            },
+            {
+              to: "/reportes",
+              label: "Reportes",
+              description: "Seguimiento, exportación a CSV y PDF",
+              icon: <BarChart3 className="size-5" />,
+            },
           ]
         : me.role === "student"
           ? [
@@ -165,6 +201,24 @@ export function HomePage() {
                 label: "Calificaciones",
                 description: "Tus notas publicadas por materia",
                 icon: <Star className="size-5" />,
+              },
+              {
+                to: "/mi-asistencia",
+                label: "Asistencia",
+                description: "Tus faltas, retardos y justificadas",
+                icon: <UserCheck className="size-5" />,
+              },
+              {
+                to: "/avisos",
+                label: "Avisos y mensajes",
+                description: "Avisos de la escuela y mensajes con tus docentes",
+                icon: <MessageSquare className="size-5" />,
+              },
+              {
+                to: "/calendario",
+                label: "Calendario",
+                description: "Tus fechas de entrega y exámenes",
+                icon: <CalendarDays className="size-5" />,
               },
             ]
           : [];
@@ -213,12 +267,10 @@ export function HomePage() {
         )}
       </Card>
 
+      {me.role === "teacher" && <TeacherFollowUpCards />}
       {me.role === "teacher" && <TeacherUpcomingDeadlines />}
       {me.role === "student" && <StudentUpcomingDeadlines />}
       {links.length > 0 && <QuickLinks links={links} />}
-      {me.role !== "institution_admin" && (
-        <p className="text-sm text-muted-foreground">La asistencia estará disponible en una próxima versión.</p>
-      )}
     </div>
   );
 }

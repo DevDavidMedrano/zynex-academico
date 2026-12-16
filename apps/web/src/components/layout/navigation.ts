@@ -11,6 +11,7 @@ import {
   Home,
   Layers,
   type LucideIcon,
+  Megaphone,
   MessageSquare,
   Presentation,
   Settings,
@@ -29,9 +30,8 @@ export interface NavItem {
 }
 
 const home: NavItem = { label: () => "Inicio", icon: Home, to: "/", exact: true };
-const soon = (label: string, icon: LucideIcon): NavItem => ({ label: () => label, icon });
 
-/** Menú lateral según el rol (la beta define las secciones; las futuras se marcan «Próximamente»). */
+/** Menú lateral según el rol (la beta define las secciones). Un elemento sin `to` se muestra como «Próximamente». */
 export const NAV_BY_ROLE: Record<Role, NavItem[]> = {
   institution_admin: [
     home,
@@ -39,6 +39,7 @@ export const NAV_BY_ROLE: Record<Role, NavItem[]> = {
     { label: (t) => `${t.groups} y materias`, icon: Layers, to: "/grupos-materias" },
     { label: () => "Clases", icon: Presentation, to: "/clases" },
     { label: () => "Importar", icon: FileUp, to: "/importar" },
+    { label: () => "Avisos", icon: Megaphone, to: "/avisos" },
     { label: () => "Configuración", icon: Settings, to: "/configuracion" },
     { label: () => "Estado del sistema", icon: Activity, to: "/sistema" },
   ],
@@ -49,10 +50,10 @@ export const NAV_BY_ROLE: Record<Role, NavItem[]> = {
     { label: () => "Exámenes", icon: GraduationCap, to: "/examenes" },
     { label: () => "Evaluaciones", icon: ClipboardCheck, to: "/evaluaciones" },
     { label: () => "Calificaciones", icon: Star, to: "/calificaciones" },
-    soon("Asistencia", UserCheck),
-    soon("Calendario", CalendarDays),
-    soon("Reportes", BarChart3),
-    soon("Avisos y mensajes", MessageSquare),
+    { label: () => "Asistencia", icon: UserCheck, to: "/asistencia" },
+    { label: () => "Avisos y mensajes", icon: MessageSquare, to: "/avisos" },
+    { label: () => "Calendario", icon: CalendarDays, to: "/calendario" },
+    { label: () => "Reportes", icon: BarChart3, to: "/reportes" },
   ],
   student: [
     home,
@@ -60,9 +61,9 @@ export const NAV_BY_ROLE: Record<Role, NavItem[]> = {
     { label: () => "Actividades", icon: ClipboardCheck, to: "/mis-actividades" },
     { label: () => "Exámenes", icon: GraduationCap, to: "/mis-examenes" },
     { label: () => "Calificaciones", icon: Star, to: "/mis-calificaciones" },
-    soon("Asistencia", UserCheck),
-    soon("Calendario", CalendarDays),
-    soon("Avisos y mensajes", MessageSquare),
+    { label: () => "Asistencia", icon: UserCheck, to: "/mi-asistencia" },
+    { label: () => "Avisos y mensajes", icon: MessageSquare, to: "/avisos" },
+    { label: () => "Calendario", icon: CalendarDays, to: "/calendario" },
   ],
   platform_admin: [home],
 };

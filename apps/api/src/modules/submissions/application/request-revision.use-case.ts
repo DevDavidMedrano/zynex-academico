@@ -31,6 +31,11 @@ export class RequestRevisionUseCase {
         requestedBy: actor.userId,
       });
       await this.d.submissions.setStatus(actor.institutionId, submission.id, "revision_requested");
+      await this.d.notifier.notify(actor.institutionId, {
+        userIds: [submission.studentId],
+        text: `Tu docente solicitó correcciones en ${assignment.title}.`,
+        link: `/mis-actividades/${assignment.id}`,
+      });
       await this.d.audit.record({
         institutionId: actor.institutionId,
         actorId: actor.userId,

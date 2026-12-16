@@ -1,4 +1,5 @@
 export * from "./academic";
+export * from "./attendance";
 export * from "./coursework";
 export * from "./errors";
 export * from "./exams";
@@ -6,4 +7,6 @@ export * from "./grades";
 export * from "./grading";
 export * from "./identity";
 export * from "./institutions";
+export * from "./messaging";
+export * from "./reports";
 export * from "./system";

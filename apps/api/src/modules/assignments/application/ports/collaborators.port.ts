@@ -57,6 +57,8 @@ export interface SubmissionActivity {
   hasSubmissions(institutionId: string, assignmentId: string): Promise<boolean>;
   /** Versiones enviadas: impiden cambiar clase, puntos o evaluación. */
   hasSentVersions(institutionId: string, assignmentId: string): Promise<boolean>;
+  /** Alumnos exentos de la actividad (no reciben recordatorios). */
+  exemptStudents(institutionId: string, assignmentId: string): Promise<string[]>;
   /** Alumnos que ya enviaron alguna versión (no se pueden quitar de los destinatarios). */
   studentsWithVersions(institutionId: string, assignmentId: string): Promise<string[]>;
 }

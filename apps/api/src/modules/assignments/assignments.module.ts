@@ -4,7 +4,9 @@ import type { Actor } from "../../shared/kernel/actor";
 import type { AuditTrail } from "../../shared/kernel/audit-trail";
 import type { Clock } from "../../shared/kernel/clock";
 import type { IdGenerator } from "../../shared/kernel/id-generator";
+import type { Notifier } from "../../shared/kernel/notifier";
 import { AssignmentAccess } from "./application/assignment-access";
+import { AssignmentNotices } from "./application/assignment-notices";
 import { DeleteAssignmentUseCase } from "./application/delete-assignment.use-case";
 import { GetResourceDownloadUseCase } from "./application/get-resource-download.use-case";
 import { GetTeacherAssignmentUseCase } from "./application/get-teacher-assignment.use-case";
@@ -33,6 +35,7 @@ export interface AssignmentsModuleDeps {
   files: AttachmentFiles;
   activity: SubmissionActivity;
   grades: GradeHooks;
+  notifier: Notifier;
 }
 
 /** Actividades de una clase: creación, publicación (inmediata, programada o borrador), destinatarios y material de apoyo. */
@@ -44,13 +47,15 @@ export function createAssignmentsModule(m: AssignmentsModuleDeps) {
     files: m.files,
     activity: m.activity,
     grades: m.grades,
+    notifier: m.notifier,
     uow: m.dbContext.uow,
     audit: m.audit,
     clock: m.clock,
     ids: m.ids,
   };
   const access = new AssignmentAccess(deps);
-  const save = new SaveAssignmentUseCase(deps, access);
+  const notices = new AssignmentNotices(deps, access);
+  const save = new SaveAssignmentUseCase(deps, access, notices);
   const getTeacherAssignment = new GetTeacherAssignmentUseCase(deps, access);
   const remove = new DeleteAssignmentUseCase(deps, access);
   const router = createAssignmentsRoutes({
@@ -72,6 +77,8 @@ export function createAssignmentsModule(m: AssignmentsModuleDeps) {
       listForCourses: (institutionId: string, courseIds: readonly string[]) =>
         deps.assignments.list(institutionId, { courseIds }),
       isVisible,
+      /** Trabajo programado: anuncios de publicación programada y recordatorios de 24 h. */
+      noticesSweep: () => notices.sweep(m.clock.now()),
       /** Para exámenes: crear, editar y borrar la actividad de tipo examen en línea. */
       saveQuiz: (actor: Actor, input: AssignmentInput, id?: string) =>
         save.execute(actor, input, id, { fromExams: true }),

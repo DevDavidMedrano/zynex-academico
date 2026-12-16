@@ -2,7 +2,7 @@ import { type Actor, assertRole } from "../../../shared/kernel/actor";
 import { NotFoundError } from "../../../shared/kernel/domain-error";
 import { statusAfterGrading } from "../../submissions";
 import { isStaleGrade } from "../domain/grade";
-import type { GradingDeps } from "./grading.deps";
+import { type GradingDeps, notifyPublished } from "./grading.deps";
 
 /**
  * Publicación en lote (beta publicarLote): solo notas en borrador de actividades del docente. Las que necesitan revisión
@@ -17,7 +17,8 @@ export class PublishGradesUseCase {
       const grades = await this.d.grades.findByIds(actor.institutionId, gradeIds);
       if (grades.length !== new Set(gradeIds).size) throw new NotFoundError("Alguna calificación no existe.");
       const assignmentIds = [...new Set(grades.map((g) => g.assignmentId))];
-      for (const id of assignmentIds) await this.d.assignments.forTeacher(actor, id);
+      const titles = new Map<string, string>();
+      for (const id of assignmentIds) titles.set(id, (await this.d.assignments.forTeacher(actor, id)).assignment.title);
       const subs = await this.d.submissions.list(actor.institutionId, { assignmentIds });
       const subOf = new Map(subs.map((s) => [`${s.assignmentId}|${s.studentId}`, s]));
       // Solo borradores vigentes: ni los que requieren revisión por cambio de rúbrica, ni los de un exento, ni los
@@ -39,6 +40,7 @@ export class PublishGradesUseCase {
         this.d.clock.now(),
       );
       for (const g of toPublish) {
+        await notifyPublished(this.d, actor.institutionId, [g.studentId], titles.get(g.assignmentId) ?? "");
         const s = subOf.get(`${g.assignmentId}|${g.studentId}`) ?? null;
         const next = statusAfterGrading(s, true);
         if (s && next) await this.d.submissions.setStatus(actor.institutionId, s.id, next);

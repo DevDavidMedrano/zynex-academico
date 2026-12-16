@@ -4,6 +4,8 @@ import type { Actor } from "../../shared/kernel/actor";
 import type { AuditTrail } from "../../shared/kernel/audit-trail";
 import type { Clock } from "../../shared/kernel/clock";
 import type { IdGenerator } from "../../shared/kernel/id-generator";
+import type { Notifier } from "../../shared/kernel/notifier";
+import { ExportGradebookUseCase } from "./application/export-gradebook.use-case";
 import { GetGradeUseCase } from "./application/get-grade.use-case";
 import { GetGradeViewsUseCase } from "./application/get-grade-views.use-case";
 import { GetGradebookUseCase } from "./application/get-gradebook.use-case";
@@ -42,6 +44,7 @@ export interface GradingModuleDeps {
   courses: CoursePort;
   people: PeopleDirectory;
   settings: GradingSettings;
+  notifier: Notifier;
 }
 
 /** Calificación: notas (borrador/publicada), rúbricas y plantillas, ponderación, concentrado y calificaciones del alumno. */
@@ -60,8 +63,10 @@ export function createGradingModule(m: GradingModuleDeps) {
     audit: m.audit,
     clock: m.clock,
     ids: m.ids,
+    notifier: m.notifier,
   };
   const recalc = new RecalculateForRubricUseCase(deps);
+  const gradebook = new GetGradebookUseCase(deps);
   const gradeViews = new GetGradeViewsUseCase(deps);
   const quizGrade = new SaveQuizGradeUseCase(deps);
   const router = createGradingRoutes({
@@ -70,7 +75,8 @@ export function createGradingModule(m: GradingModuleDeps) {
     saveGrade: new SaveGradeUseCase(deps),
     publish: new PublishGradesUseCase(deps),
     inbox: new ListInboxUseCase(deps),
-    gradebook: new GetGradebookUseCase(deps),
+    gradebook,
+    exportGradebook: new ExportGradebookUseCase(deps, gradebook),
     weighting: new UpdateWeightingUseCase(deps),
     myGrades: new GetMyGradesUseCase(deps),
     listTemplates: new ListRubricTemplatesUseCase(deps),
@@ -79,6 +85,8 @@ export function createGradingModule(m: GradingModuleDeps) {
   return {
     router,
     api: {
+      /** Para reportes: el mismo concentrado (final ponderado) que ve el docente. */
+      gradebook: (actor: Actor, courseId: string, termId?: string) => gradebook.execute(actor, courseId, termId),
       /** Para actividades: protege la edición y recalcula al cambiar la rúbrica. */
       hooks: {
         hasGrades: (institutionId: string, assignmentId: string) => grades.hasAny(institutionId, assignmentId),

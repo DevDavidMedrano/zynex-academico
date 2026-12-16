@@ -126,3 +126,13 @@ export function formatBytes(bytes: number): string {
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
+
+/** Hoy en la zona de la institución como «YYYY-MM-DD». */
+export function todayInZone(timeZone: string, now = Date.now()): string {
+  return endOfDayInDays(0, timeZone, now).slice(0, 10);
+}
+
+/** «AAAA-MM-DD» (fecha sin hora) → «lun 22 dic 2026». Se ancla a mediodía UTC para no cambiar de día. */
+export function formatDateOnly(date: string): string {
+  return formatDateTime(`${date}T12:00:00Z`, "UTC", false);
+}

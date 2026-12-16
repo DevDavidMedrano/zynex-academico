@@ -7,6 +7,7 @@ import { useMyAssignments, useTeacherAssignments } from "../api/coursework-api";
 import { formatRelative } from "../lib/datetime";
 import { KIND_LABELS } from "../lib/labels";
 import { DateTime, StatusBadge } from "./shared";
+import { AssignmentProgress } from "./teacher-assignments-page";
 
 const MAX_ITEMS = 5;
 
@@ -90,8 +91,8 @@ export function TeacherUpcomingDeadlines() {
                       {KIND_LABELS[a.kind]} · {a.course.subject} {a.course.group} · <DateTime iso={a.dueAt} />
                     </span>
                   </span>
-                  <span className="text-sm font-semibold tabular-nums">
-                    {a.counts.submitted}/{a.counts.recipients - a.counts.exempt} entregas
+                  <span className="shrink-0">
+                    <AssignmentProgress a={a} />
                   </span>
                 </Link>
               </li>

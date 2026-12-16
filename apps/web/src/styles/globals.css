@@ -50,8 +50,22 @@
   }
 }
 
-/* Impresión de credenciales: solo se imprime el área marcada con data-print-area. */
+/* Impresión (credenciales, reportes, concentrado): solo se imprime el área marcada con data-print-area. */
 @media print {
+  @page {
+    margin: 12mm;
+  }
+  /* Menú y barra superior no ocupan espacio en papel; los colores de estado se conservan. */
+  body:has([data-print-area]) #menu-principal,
+  body:has([data-print-area]) header.sticky {
+    display: none;
+  }
+  body:has([data-print-area]) {
+    background: var(--color-card);
+  }
+  [data-print-area] {
+    print-color-adjust: exact;
+  }
   body:has([data-print-area]) * {
     visibility: hidden;
   }

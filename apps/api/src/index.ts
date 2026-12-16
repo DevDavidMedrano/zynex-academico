@@ -21,6 +21,12 @@ await boss.work(JOBS.examSweep, async () => {
   if (sent > 0) logger.info({ sent }, "Exámenes vencidos enviados por el barrido");
 });
 await boss.schedule(JOBS.examSweep, "* * * * *");
+await boss.work(JOBS.assignmentNotices, async () => {
+  const r = await app.jobs.assignmentNotices();
+  if (r.announced + r.reminded > 0) logger.info(r, "Avisos de actividades enviados");
+  if (r.failed > 0) logger.error({ failed: r.failed }, "Algunas actividades no se pudieron anunciar o recordar");
+});
+await boss.schedule(JOBS.assignmentNotices, "*/5 * * * *");
 // Limpieza horaria de subidas sin confirmar (idempotente; un fallo solo se registra).
 const HOUR = 60 * 60 * 1000;
 const purgeTimer = setInterval(() => {

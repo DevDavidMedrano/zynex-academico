@@ -82,6 +82,10 @@ export const assignments = pgTable(
     createdBy: text()
       .notNull()
       .references(() => users.id, { onDelete: "restrict" }),
+    /** Se avisó a los alumnos que la actividad ya es visible (publicación inmediata o al llegar la hora programada). */
+    announcedAt: timestamp({ withTimezone: true }),
+    /** Se enviaron los recordatorios de 24 h antes de la fecha límite. */
+    remindedAt: timestamp({ withTimezone: true }),
     createdAt,
     updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },

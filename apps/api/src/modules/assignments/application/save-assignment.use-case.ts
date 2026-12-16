@@ -11,6 +11,7 @@ import {
 } from "../domain/assignment";
 import { AssignmentLockedError, InvalidAssignmentError } from "../domain/assignments.errors";
 import type { AssignmentAccess } from "./assignment-access";
+import type { AssignmentNotices } from "./assignment-notices";
 import type { AssignmentsDeps } from "./assignments.deps";
 import { type AssignmentDto, toAssignmentDto } from "./to-assignment-dto";
 
@@ -52,6 +53,7 @@ export class SaveAssignmentUseCase {
   constructor(
     private readonly d: AssignmentsDeps,
     private readonly access: AssignmentAccess,
+    private readonly notices: AssignmentNotices,
   ) {}
 
   /** Con rúbrica, el máximo es la suma de los criterios; los criterios conservan su id para no perder notas. */
@@ -174,6 +176,7 @@ export class SaveAssignmentUseCase {
       if (previous && graded && assignment.evaluation === "rubric" && rubricChanged(previous, assignment)) {
         await this.d.grades.rubricChanged(actor, assignment.id, assignment.rubric ?? []);
       }
+      await this.notices.announceIfVisible(assignment, now);
       return toAssignmentDto(assignment, course, files, now);
     });
   }

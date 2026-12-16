@@ -34,6 +34,7 @@ export interface GateAssignment extends PolicyAssignment {
 }
 export interface GateCourse {
   id: string;
+  teacherId: string;
   subject: string;
   group: string;
 }

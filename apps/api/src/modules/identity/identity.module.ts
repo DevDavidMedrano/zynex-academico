@@ -69,6 +69,8 @@ export function createIdentityModule({ db, dbContext, clock, ids, audit, auth: a
     api: {
       createUser,
       findUsersByIds: (institutionId: string, userIds: readonly string[]) => users.findByIds(institutionId, userIds),
+      activeUserIds: (institutionId: string, roles: readonly ("student" | "teacher")[]) =>
+        users.activeIds(institutionId, roles),
       findUserByUsername: (institutionId: string, username: string) => users.findByUsername(institutionId, username),
       existingUsernames: (usernames: readonly string[]) => users.existingUsernames(usernames),
       findUsersByUsernames: (institutionId: string, usernames: readonly string[]) =>

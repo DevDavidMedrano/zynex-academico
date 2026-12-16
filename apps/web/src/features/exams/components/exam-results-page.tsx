@@ -16,6 +16,7 @@ import {
   Users,
 } from "lucide-react";
 import { useState } from "react";
+import { DownloadCsvButton } from "@/components/export/export-actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -128,11 +129,14 @@ export function ExamResultsPage() {
           </>
         }
         actions={
-          <Button asChild variant="dark">
-            <Link to="/examenes/$examId/editar" params={{ examId }}>
-              <Pencil aria-hidden="true" /> Editar examen
-            </Link>
-          </Button>
+          <>
+            <Button asChild variant="outline">
+              <Link to="/examenes/$examId/editar" params={{ examId }}>
+                <Pencil aria-hidden="true" /> Editar examen
+              </Link>
+            </Button>
+            <DownloadCsvButton path={`/api/v1/exams/${examId}/results.csv`} fallbackName="resultados-examen.csv" />
+          </>
         }
       />
       {a.publication === "draft" && (

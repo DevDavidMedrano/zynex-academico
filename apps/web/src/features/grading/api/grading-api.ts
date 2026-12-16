@@ -13,6 +13,7 @@ import {
 } from "@zynex/contracts";
 import { z } from "zod";
 import { courseworkKeys } from "@/features/coursework/api/coursework-api";
+import { reportsKeys } from "@/features/reports/api/reports-api";
 import { apiGet, apiSend } from "@/lib/api-client";
 
 export type InboxStatus = "to_grade" | "draft" | "revision" | "graded" | "all";
@@ -40,7 +41,7 @@ const query = (params: Record<string, string | undefined>) => {
   return text ? `?${text}` : "";
 };
 
-/** Tras cambiar notas se refrescan bandeja, concentrado, roster y entregas (todas dependen de ellas). */
+/** Tras cambiar notas se refrescan bandeja, concentrado, roster, entregas y reportes (todos dependen de ellas). */
 function useInvalidateGrades() {
   const queryClient = useQueryClient();
   return async () => {
@@ -48,6 +49,7 @@ function useInvalidateGrades() {
       queryClient.invalidateQueries({ queryKey: gradingKeys.all }),
       queryClient.invalidateQueries({ queryKey: courseworkKeys.assignments }),
       queryClient.invalidateQueries({ queryKey: ["submissions"] }),
+      queryClient.invalidateQueries({ queryKey: reportsKeys.all }),
     ]);
   };
 }

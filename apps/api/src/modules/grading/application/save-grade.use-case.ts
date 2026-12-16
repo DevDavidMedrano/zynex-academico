@@ -11,7 +11,7 @@ import {
 } from "../domain/grade";
 import { GradeNotAllowedError, InvalidGradeError } from "../domain/grading.errors";
 import { scoreRubric } from "../domain/rubric";
-import type { GradingDeps } from "./grading.deps";
+import { type GradingDeps, notifyPublished } from "./grading.deps";
 import { toGradeDto } from "./to-grade-dto";
 
 export interface GradeInput {
@@ -92,6 +92,9 @@ export class SaveGradeUseCase {
         gradedAt: now,
       };
       grade.id = await this.d.grades.save(grade);
+      if (input.publish && !previous?.published) {
+        await notifyPublished(this.d, actor.institutionId, [input.studentId], assignment.title);
+      }
       // Con corrección pendiente la entrega sigue «en corrección» hasta que el alumno envíe la nueva versión.
       const nextStatus = statusAfterGrading(submission ?? null, input.publish);
       if (submission && nextStatus) await this.d.submissions.setStatus(actor.institutionId, submission.id, nextStatus);

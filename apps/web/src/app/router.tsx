@@ -21,10 +21,13 @@ import { StudentCoursesPage } from "@/features/academic/components/student-cours
 import { TeacherCoursePage } from "@/features/academic/components/teacher-course-page";
 import { TeacherCoursesPage } from "@/features/academic/components/teacher-courses-page";
 import { UsersPage } from "@/features/admin-users/components/users-page";
+import { MyAttendancePage } from "@/features/attendance/components/my-attendance-page";
+import { TeacherAttendancePage } from "@/features/attendance/components/teacher-attendance-page";
 import { meQueryOptions } from "@/features/auth/api/auth-api";
 import { ChangePasswordPage } from "@/features/auth/components/change-password-page";
 import { LoginPage } from "@/features/auth/components/login-page";
 import { ProfilePage } from "@/features/auth/components/profile-page";
+import { CalendarPage } from "@/features/calendar/components/calendar-page";
 import { EditAssignmentPage, NewAssignmentPage } from "@/features/coursework/components/assignment-form-page";
 import { StudentAssignmentPage } from "@/features/coursework/components/student-assignment-page";
 import { StudentAssignmentsPage } from "@/features/coursework/components/student-assignments-page";
@@ -44,6 +47,9 @@ import { HomePage } from "@/features/home/components/home-page";
 import { ImportPage } from "@/features/import/components/import-page";
 import { SettingsPage } from "@/features/institution/components/settings-page";
 import type { Terminology } from "@/features/institution/lib/terminology";
+import { CommunicationPage } from "@/features/messaging/components/communication-page";
+import { ThreadPage } from "@/features/messaging/components/thread-page";
+import { ReportsPage } from "@/features/reports/components/reports-page";
 import { SystemStatusPage } from "@/features/system/components/system-status-page";
 import { isApiError } from "@/lib/api-client";
 
@@ -224,6 +230,53 @@ const newExamRoute = createRoute({
   component: NewExamPage,
 });
 
+/** Clase, día del pase de lista y periodo del resumen («all» = todo el ciclo). */
+const attendanceRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/asistencia",
+  staticData: { title: () => "Asistencia" },
+  beforeLoad: requireRole(...TEACHER),
+  validateSearch: z.object({
+    courseId: z.string().optional().catch(undefined),
+    date: z.iso.date().optional().catch(undefined),
+    termId: z.string().optional().catch(undefined),
+  }),
+  component: TeacherAttendancePage,
+});
+
+const myAttendanceRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/mi-asistencia",
+  staticData: { title: () => "Asistencia" },
+  beforeLoad: requireRole(...STUDENT),
+  validateSearch: z.object({ termId: z.string().optional().catch(undefined) }),
+  component: MyAttendancePage,
+});
+
+/** Docente y alumno: pestañas Avisos | Mensajes. Administrador: solo avisos institucionales. */
+const communicationRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/avisos",
+  staticData: { title: () => "Avisos y mensajes" },
+  beforeLoad: requireRole("teacher", "student", "institution_admin"),
+  validateSearch: z.object({ tab: z.enum(["avisos", "mensajes"]).optional().catch(undefined) }),
+  component: CommunicationPage,
+});
+
+/** Filtros del reporte de seguimiento («all» = todo el ciclo; sin periodo = el actual). */
+const reportsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/reportes",
+  staticData: { title: () => "Reportes" },
+  beforeLoad: requireRole(...TEACHER),
+  validateSearch: z.object({
+    courseId: z.string().optional().catch(undefined),
+    termId: z.string().optional().catch(undefined),
+    onlyAtRisk: z.boolean().optional().catch(undefined),
+  }),
+  component: ReportsPage,
+});
+
 const routeTree = rootRoute.addChildren([
   loginRoute,
   changePasswordRoute,
@@ -257,6 +310,12 @@ const routeTree = rootRoute.addChildren([
     page("/examenes/intentos/$attemptId", () => "Revisar examen", AttemptReviewPage, TEACHER),
     page("/mis-examenes", () => "Exámenes", StudentExamsPage, STUDENT),
     page("/mis-examenes/$examId", () => "Examen", StudentExamPage, STUDENT),
+    attendanceRoute,
+    myAttendanceRoute,
+    communicationRoute,
+    reportsRoute,
+    page("/calendario", () => "Calendario", CalendarPage, ["teacher", "student"]),
+    page("/mensajes/$courseId/$studentId", () => "Mensajes", ThreadPage, ["teacher", "student"]),
   ]),
 ]);
 

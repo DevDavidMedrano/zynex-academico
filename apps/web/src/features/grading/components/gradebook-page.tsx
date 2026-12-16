@@ -4,6 +4,7 @@ import { type Gradebook, type Weighting, WeightingBodySchema, WeightingSchema } 
 import { AlertTriangle, CheckCircle2, Loader2, Save, Star, Users, XCircle } from "lucide-react";
 import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
+import { DownloadCsvButton, PrintButton, PrintHeader } from "@/components/export/export-actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
@@ -15,9 +16,11 @@ import { Select } from "@/components/ui/select";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/states";
 import { Table, Td, Th } from "@/components/ui/table";
 import { useCourses } from "@/features/academic/api/academic-api";
+import { useMe } from "@/features/auth/api/auth-api";
 import { useInstitution, useTerms } from "@/features/institution/api/institution-api";
 import { useTerminology } from "@/features/institution/lib/use-terminology";
 import { errorMessage } from "@/lib/api-client";
+import { searchString } from "@/lib/download";
 import { cn } from "@/lib/utils";
 import { useGradebook, useSaveWeighting } from "../api/grading-api";
 import { CATEGORY_LABELS, CATEGORY_ORDER, meanOf, useGradeFormat, WHOLE_CYCLE } from "../lib/format";
@@ -124,7 +127,11 @@ function GradebookTable({ data }: { data: Gradebook }) {
   const stickyCol = "sticky left-0 z-[1] min-w-40 max-w-52 border-r border-border";
 
   return (
-    <Table label={`Concentrado de ${data.course.subject} · ${data.course.group}`} wrapperClassName="bg-card">
+    <Table
+      label={`Concentrado de ${data.course.subject} · ${data.course.group}`}
+      wrapperClassName="bg-card print:overflow-visible"
+      className="print:text-xs"
+    >
       <thead>
         <tr>
           <Th className={cn(stickyCol, "z-[2]")}>Alumno</Th>
@@ -200,6 +207,7 @@ function GradebookTable({ data }: { data: Gradebook }) {
 export function GradebookPage() {
   const t = useTerminology();
   const fmt = useGradeFormat();
+  const me = useMe().data;
   const search = routeApi.useSearch();
   const navigate = useNavigate({ from: "/calificaciones" });
   const institution = useInstitution();
@@ -230,11 +238,27 @@ export function GradebookPage() {
   }
 
   const data = gradebook.data;
+  const exportable = Boolean(data) && !gradebook.isError && Boolean(data?.students.length);
+  const termName =
+    termParam === WHOLE_CYCLE ? "Todo el ciclo" : (terms.data?.find((x) => x.id === termParam)?.name ?? t.term);
   return (
     <div className="grid grid-cols-1 gap-6">
-      <PageHeader title="Calificaciones" description="Concentrado por clase y periodo con ponderaciones." />
+      <PageHeader
+        title="Calificaciones"
+        description="Concentrado por clase y periodo con ponderaciones."
+        actions={
+          <>
+            <PrintButton disabled={!exportable} />
+            <DownloadCsvButton
+              path={`/api/v1/courses/${courseId}/gradebook.csv${searchString({ termId })}`}
+              fallbackName="concentrado.csv"
+              disabled={!exportable}
+            />
+          </>
+        }
+      />
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:max-w-2xl">
+      <div className="grid gap-3 sm:grid-cols-2 lg:max-w-2xl print:hidden">
         <div className="grid gap-1.5">
           <Label htmlFor="gb-course">Clase</Label>
           <Select id="gb-course" value={courseId} onChange={(e) => setFilter({ courseId: e.target.value })}>
@@ -264,8 +288,18 @@ export function GradebookPage() {
         <ErrorState error={gradebook.error} onRetry={() => void gradebook.refetch()} />
       ) : data ? (
         <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_19rem] xl:items-start">
-          <section aria-labelledby="gb-title" className="grid min-w-0 gap-3">
-            <h2 id="gb-title" className="text-lg font-bold">
+          <section aria-labelledby="gb-title" className="grid min-w-0 gap-3" data-print-area>
+            <PrintHeader
+              title="Concentrado de calificaciones"
+              details={[
+                me ? `Docente: ${me.fullName}` : null,
+                `Clase: ${data.course.subject} · ${t.group} ${data.course.group} · ${t.term}: ${termName}`,
+                `Ponderación: ${CATEGORY_ORDER.map((c) => `${CATEGORY_LABELS[c]} ${data.weighting[c]} %`).join(" · ")}${
+                  fmt.scale ? ` · Escala ${t.scale}` : ""
+                }`,
+              ]}
+            />
+            <h2 id="gb-title" className="text-lg font-bold print:hidden">
               {data.course.subject} · {t.group} {data.course.group}
             </h2>
             {data.students.length === 0 ? (

@@ -69,6 +69,7 @@ export interface ExamGrades {
       latePenaltyPct: number;
       pending: boolean;
       publish: boolean;
+      title: string;
       feedback?: string;
       privateNote?: string;
     },
@@ -83,6 +84,7 @@ export interface ExamGrades {
     studentId: string,
   ): Promise<{ feedback: string; privateNote: string; published: boolean; pending: boolean; gradedBy: string } | null>;
   scale(actor: Actor): Promise<number>;
+  decimals(actor: Actor): Promise<number>;
 }
 
 export interface ExamCourses {

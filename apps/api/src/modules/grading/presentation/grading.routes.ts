@@ -18,7 +18,9 @@ import {
 } from "@zynex/contracts";
 import type { AuthGuards } from "../../../presentation/http/auth-guards";
 import { createRouter } from "../../../presentation/http/create-router";
+import { csvResponse } from "../../../presentation/http/csv";
 import { IdParams, jsonBody, jsonResponse } from "../../../presentation/http/openapi-helpers";
+import type { ExportGradebookUseCase } from "../application/export-gradebook.use-case";
 import type { GetGradeUseCase } from "../application/get-grade.use-case";
 import type { GetGradebookUseCase } from "../application/get-gradebook.use-case";
 import type { GetMyGradesUseCase } from "../application/get-my-grades.use-case";
@@ -40,6 +42,7 @@ interface Deps {
   myGrades: GetMyGradesUseCase;
   listTemplates: ListRubricTemplatesUseCase;
   saveTemplate: SaveRubricTemplateUseCase;
+  exportGradebook: ExportGradebookUseCase;
 }
 
 const tags = ["Calificaciones"];
@@ -112,6 +115,23 @@ export function createGradingRoutes(d: Deps) {
       }),
       async (c) =>
         c.json(await d.gradebook.execute(c.get("actor"), c.req.valid("param").id, c.req.valid("query").termId), 200),
+    )
+    .openapi(
+      createRoute({
+        method: "get",
+        path: "/courses/{id}/gradebook.csv",
+        tags,
+        summary: "Concentrado en CSV",
+        middleware: [teacher] as const,
+        request: { params: IdParams, query: GradebookQuerySchema },
+        responses: {
+          200: { description: "CSV (UTF-8 con BOM)", content: { "text/csv": { schema: { type: "string" } } } },
+        },
+      }),
+      async (c) =>
+        csvResponse(
+          await d.exportGradebook.execute(c.get("actor"), c.req.valid("param").id, c.req.valid("query").termId),
+        ),
     )
     .openapi(
       createRoute({

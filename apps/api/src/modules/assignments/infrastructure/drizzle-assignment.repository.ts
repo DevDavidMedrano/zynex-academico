@@ -1,4 +1,4 @@
-import { and, eq, inArray, type SQL } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNull, lte, or, type SQL } from "drizzle-orm";
 import type { DbContext } from "../../../infrastructure/db/db-context";
 import { assignmentFiles, assignmentRecipients, assignments } from "../../../infrastructure/db/schema";
 import { milliToDecimalString, toMilli } from "../../../shared/kernel/decimal";
@@ -151,6 +151,53 @@ export class DrizzleAssignmentRepository implements AssignmentRepository {
 
   async delete(institutionId: string, id: string) {
     await this.db.delete(assignments).where(and(eq(assignments.institutionId, institutionId), eq(assignments.id, id)));
+  }
+
+  /** Visible = publicada, o programada cuya hora ya llegó (misma regla que el dominio `isVisible`). */
+  private visibleAt(now: Date) {
+    return or(
+      eq(assignments.publication, "published"),
+      and(eq(assignments.publication, "scheduled"), lte(assignments.publishAt, now)),
+    );
+  }
+
+  async findToAnnounce(now: Date, limit: number) {
+    return this.db
+      .select({ id: assignments.id, institutionId: assignments.institutionId })
+      .from(assignments)
+      .where(and(isNull(assignments.announcedAt), this.visibleAt(now)))
+      .orderBy(asc(assignments.publishAt), asc(assignments.createdAt))
+      .limit(limit);
+  }
+
+  async markAnnounced(institutionId: string, id: string, at: Date) {
+    await this.db
+      .update(assignments)
+      .set({ announcedAt: at })
+      .where(and(eq(assignments.institutionId, institutionId), eq(assignments.id, id)));
+  }
+
+  async findDueSoon(now: Date, until: Date, limit: number) {
+    return this.db
+      .select({ id: assignments.id, institutionId: assignments.institutionId })
+      .from(assignments)
+      .where(
+        and(
+          isNull(assignments.remindedAt),
+          gt(assignments.dueAt, now),
+          lte(assignments.dueAt, until),
+          this.visibleAt(now),
+        ),
+      )
+      .orderBy(asc(assignments.dueAt))
+      .limit(limit);
+  }
+
+  async markReminded(institutionId: string, id: string, at: Date) {
+    await this.db
+      .update(assignments)
+      .set({ remindedAt: at })
+      .where(and(eq(assignments.institutionId, institutionId), eq(assignments.id, id)));
   }
 
   async fileIds(institutionId: string, assignmentIds: readonly string[]) {

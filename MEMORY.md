@@ -141,6 +141,29 @@ Actualiza este archivo al terminar cada tarea relevante (decisión nueva, cambio
   probando (avisar al docente o mostrar la nota hasta el cierre); exigir duración o cierre cuando se permiten tardías;
   carrera entre editar preguntas e iniciar un intento (bloquear `quizzes` FOR UPDATE); `teacherGrades` en lote y
   `recipientIdsMany`; estados del alumno/resultados como funciones de dominio; renombrar `Attempt` → `QuizAttempt`.
+- **2026-12-15 — Fase 5 (decisiones del usuario).** Exportaciones en **CSV** (UTF-8 con BOM, Excel lo abre) + vista
+  imprimible para PDF (sin dependencias). Asistencia **por periodo** (fechas del periodo; «todo el ciclo» como opción).
+  Pase de lista **sin fechas futuras**, correcciones de días pasados con **bitácora** y cada alumno con estado explícito
+  («Todos presentes» solo ayuda a marcar). **Recordatorios 24 h antes** de la fecha límite (notificación en la app) solo a
+  quien no ha entregado, por trabajo programado.
+- **2026-12-15 — Fase 5 (valores por defecto del director).** Retardo y justificada cuentan como asistencia (beta); el
+  umbral compara el % exacto (se muestra redondeado); sin registros = «—», nunca 0; la asistencia no afecta la nota;
+  justifica el docente (sin archivo); mensajes solo texto docente ↔ alumno de sus clases (el alumno puede iniciar);
+  avisos por clase (docente) e institucionales (admin), el autor puede borrarlos; seguimiento con la misma regla en Inicio y
+  Reportes (promedio < umbral, asistencia < umbral, ≥ 2 no entregadas; periodo actual por defecto); notificaciones en la
+  app para actividad/examen publicado (también al llegar la hora programada), entrega recibida, examen presentado,
+  corrección solicitada, nota publicada (también automática de examen), aviso y mensaje; calendario mes + lista.
+  Entrega en dos partes: 5a (asistencia, avisos, mensajes, notificaciones) y 5b (reportes, calendario, exportaciones).
+- **2026-12-15 — Fase 5a (revisión de seguridad aplicada).** Cada mensaje guarda el docente de la clase al escribirse
+  (`messages.teacher_id`, migración 0011 con relleno): si la clase cambia de docente, **el nuevo no lee conversaciones
+  previas** con menores. La lista de hilos del docente omite alumnos dados de baja. Avisos institucionales: límite de 5 por
+  hora por escuela (notifican a todos). Recordatorios excluyen exentos; el barrido de avisos tolera errores por actividad.
+  Las notificaciones solo aceptan rutas internas como enlace. Migraciones 0009/0010: las actividades existentes no se
+  anuncian de golpe (las programadas futuras sí).
+- **Pendientes Fase 5 (decidir con el cliente):** retención y borrado de mensajes, avisos y notificaciones (LFPDPPP/ARCO;
+  hoy `sender_id`/`author_id` con `restrict` impiden borrar usuarios con mensajes) + purga de notificaciones leídas;
+  ¿el administrador modera avisos de clase?; fecha mínima del pase de lista (periodos cerrados); notificar al docente cuando
+  un alumno presenta un examen (hoy solo lo ve en Resultados).
 - **Pendientes de seguridad (revisión Fase 1, bajos):** llaves foráneas compuestas `(institution_id, id)` en courses/enrollments y
   ADR de RLS (§14.3); `SELECT … FOR UPDATE` al quitar el último admin (carrera); no enviar el número de empleado del docente al
   alumno; retención de bitácora y limpieza de sesiones vencidas; sesión más corta para alumnos si el cliente lo pide; hashes de la
@@ -225,7 +248,27 @@ Actualiza este archivo al terminar cada tarea relevante (decisión nueva, cambio
   100 pruebas, build; flujo completo en navegador a 1280/390/360 px, incluido el envío por tiempo.
 - Datos de prueba: examen «PRUEBA UI Examen fracciones» (Matemáticas A) con intentos de ZX-2026-0001 y 0002.
 - Sin probar en navegador: revisión de correctas del alumno tras el cierre, publicación programada, modo manual desde la UI.
-- Siguiente: **Fase 5 — asistencia, avisos y mensajes, notificaciones, reportes y calendario** (y exportaciones).
+- Fase 4 en commit c5c3324.
+
+## Estado (2026-12-15) — Fase 5 terminada: v1.0 completa (rama `feat/fase-5-seguimiento`, sin commit)
+
+- API: módulos `attendance` (pase de lista sin fechas futuras con bitácora, % por periodo, vista del alumno),
+  `messaging` (avisos de clase e institucionales, mensajes docente ↔ alumno con privacidad por docente, notificaciones y
+  `Notifier` del kernel), `reports` (seguimiento con motivos, indicadores del docente, CSV). Notificaciones en actividades
+  (al publicar y por trabajo cada 5 min: programadas y recordatorios de 24 h), entregas, correcciones y notas publicadas.
+  Exportaciones CSV: concentrado, seguimiento y resultados de examen. Migraciones 0008–0011.
+- Web: `/asistencia`, `/mi-asistencia`, `/avisos` (avisos y mensajes), `/mensajes/$courseId/$studentId`, campana de
+  notificaciones, `/reportes` (CSV e impresión), `/calendario` (mes y lista, docente y alumno), tarjetas de seguimiento en el
+  Inicio del docente, exportar en concentrado y resultados de examen.
+- Revisiones: seguridad 5a (sin críticos/altos; aplicados privacidad de hilos, límites, recordatorios y enlaces) y
+  arquitectura (sin bloqueantes; aplicados periodo coherente, paralelismo, regla única de asistencia, registro de fallos).
+- Verificado: lint, typecheck, depcruise (312 módulos), 122 pruebas, build; pantallas en navegador a 360/390/1280–1440 px.
+- Datos de prueba: avisos «PRUEBA UI …», mensajes «PRUEBA UI …» en el hilo de Juan Pérez (Matemáticas A), asistencia del
+  15/12/2026 en Informática B.
+- Pendientes menores: el calendario no marca días con ≥ 3 entregas ni guarda la vista en la URL; la impresión del concentrado
+  con muchas actividades no gira la hoja; el título de `/avisos` del administrador dice «Avisos y mensajes».
+- Siguiente (fuera de v1.0): despliegue (proveedor, dominio, HTTPS, respaldos), decisiones pendientes con el cliente (arriba),
+  equipos en actividades, análisis por pregunta de exámenes, panel de plataforma para varias escuelas.
 
 ## Pendientes de decidir (con el cliente)
 

@@ -17,12 +17,15 @@ import type { DirectoryUser, UserDirectory } from "./modules/academic";
 import { createAcademicModule } from "./modules/academic/academic.module";
 import type { CourseAccess, GradeHooks, SubmissionActivity } from "./modules/assignments";
 import { createAssignmentsModule } from "./modules/assignments/assignments.module";
+import { createAttendanceModule } from "./modules/attendance/attendance.module";
 import { createExamsModule } from "./modules/exams/exams.module";
 import { createFilesModule } from "./modules/files/files.module";
 import { createGradingModule } from "./modules/grading/grading.module";
 import { normalizeUsername, type UserAccount } from "./modules/identity";
 import { createIdentityModule } from "./modules/identity/identity.module";
 import { createInstitutionsModule } from "./modules/institutions/institutions.module";
+import { createMessagingModule } from "./modules/messaging/messaging.module";
+import { createReportsModule } from "./modules/reports/reports.module";
 import { createSubmissionsModule } from "./modules/submissions/submissions.module";
 import { createSystemModule } from "./modules/system/system.module";
 import { createRouter } from "./presentation/http/create-router";
@@ -30,6 +33,7 @@ import { createErrorHandler, notFoundHandler } from "./presentation/http/error-h
 import { originGuard } from "./presentation/http/origin-guard";
 import { requestLogger } from "./presentation/http/request-logger";
 import type { Actor } from "./shared/kernel/actor";
+import { NotFoundError } from "./shared/kernel/domain-error";
 import type { JobScheduler } from "./shared/kernel/job-scheduler";
 import type { Logger } from "./shared/kernel/logger";
 
@@ -126,6 +130,45 @@ export function createApp({ env, logger, db, sql, version, jobs = new NoopSchedu
     enrolledStudentIds: academic.api.enrolledStudentIds,
     isEnrolled: academic.api.isEnrolled,
   };
+  const peopleNames = async (institutionId: string, userIds: readonly string[]) =>
+    new Map(
+      (await identity.api.findUsersByIds(institutionId, userIds)).map((u) => [
+        u.id,
+        { fullName: u.fullName, username: u.displayUsername },
+      ]),
+    );
+
+  // ---------- Fase 5a: avisos, mensajes y notificaciones (el Notifier lo usan los demás módulos) ----------
+  const messaging = createMessagingModule({
+    dbContext,
+    guards: identity.guards,
+    audit,
+    clock,
+    ids,
+    rateLimiter,
+    collab: {
+      ...courseAccess,
+      names: peopleNames,
+      activeUserIds: (actor, roles) => identity.api.activeUserIds(actor.institutionId, roles),
+    },
+  });
+  const notifier = messaging.notifier;
+  const attendance = createAttendanceModule({
+    dbContext,
+    guards: identity.guards,
+    audit,
+    clock,
+    collab: {
+      courses: courseAccess.courses,
+      enrolledStudentIds: courseAccess.enrolledStudentIds,
+      names: peopleNames,
+      settings: async (actor) => {
+        const s = await settingsOf(actor);
+        return { timezone: s.timezone, attendanceThreshold: s.attendanceThreshold, currentTermId: s.currentTermId };
+      },
+      terms: async (actor) => institutions.api.listTerms.execute(actor),
+    },
+  });
   // Actividades y entregas se necesitan mutuamente; la referencia se resuelve al atender la petición.
   let submissionsApi: SubmissionActivity | undefined;
   const activity = (): SubmissionActivity => {
@@ -154,11 +197,13 @@ export function createApp({ env, logger, db, sql, version, jobs = new NoopSchedu
       hasSentVersions: (institutionId, assignmentId) => activity().hasSentVersions(institutionId, assignmentId),
       studentsWithVersions: (institutionId, assignmentId) =>
         activity().studentsWithVersions(institutionId, assignmentId),
+      exemptStudents: (institutionId, assignmentId) => activity().exemptStudents(institutionId, assignmentId),
     },
     grades: {
       hasGrades: (institutionId, assignmentId) => hooks().hasGrades(institutionId, assignmentId),
       rubricChanged: (actor, assignmentId, criteria) => hooks().rubricChanged(actor, assignmentId, criteria),
     },
+    notifier,
   });
   const submissions = createSubmissionsModule({
     dbContext,
@@ -177,6 +222,7 @@ export function createApp({ env, logger, db, sql, version, jobs = new NoopSchedu
           ]),
         ),
     },
+    notifier,
     limits: { maxFiles: async (actor) => (await settingsOf(actor)).maxFilesPerSubmission },
     grades: {
       views: (actor, maxByAssignment, studentId) => {
@@ -208,6 +254,7 @@ export function createApp({ env, logger, db, sql, version, jobs = new NoopSchedu
         ),
     },
     settings: { get: async (actor) => settingsOf(actor) },
+    notifier,
   });
   gradeHooks = grading.api.hooks;
   gradingApi = grading.api;
@@ -230,6 +277,7 @@ export function createApp({ env, logger, db, sql, version, jobs = new NoopSchedu
       views: grading.api.gradeViews,
       teacherGrade: grading.api.teacherGrade,
       scale: async (actor) => (await settingsOf(actor)).gradeScale,
+      decimals: async (actor) => (await settingsOf(actor)).decimals,
     },
     courses: courseAccess,
     people: {
@@ -240,6 +288,39 @@ export function createApp({ env, logger, db, sql, version, jobs = new NoopSchedu
             { fullName: u.fullName, username: u.displayUsername },
           ]),
         ),
+    },
+  });
+
+  // ---------- Fase 5b: reportes de seguimiento ----------
+  const reports = createReportsModule({
+    guards: identity.guards,
+    collab: {
+      courses: courseAccess.courses,
+      gradebook: grading.api.gradebook,
+      attendance: (institutionId, filter) => attendance.api.records(institutionId, filter),
+      termRange: async (actor, termId) => {
+        if (termId === "all") return { termId: undefined, from: null, to: null };
+        const id = termId ?? (await settingsOf(actor)).currentTermId ?? undefined;
+        const term = (await institutions.api.listTerms.execute(actor)).find((t) => t.id === id);
+        if (termId && !term) throw new NotFoundError("Periodo no encontrado.");
+        return { termId: term?.id, from: term?.startsOn ?? null, to: term?.endsOn ?? null };
+      },
+      settings: async (actor) => {
+        const s = await settingsOf(actor);
+        return { riskThreshold: s.riskThreshold, attendanceThreshold: s.attendanceThreshold, decimals: s.decimals };
+      },
+      workStatus: async (institutionId, courseIds) => {
+        const list = await assignments.api.listForCourses(institutionId, courseIds);
+        const courseOf = new Map(list.map((a) => [a.id, a.courseId]));
+        const subs = await submissions.api.list(institutionId, { assignmentIds: [...courseOf.keys()] });
+        const open = subs.filter((x) => x.status === "revision_requested");
+        const pendingByStudent = new Map<string, number>();
+        for (const x of open) {
+          const key = `${courseOf.get(x.assignmentId)}|${x.studentId}`;
+          pendingByStudent.set(key, (pendingByStudent.get(key) ?? 0) + 1);
+        }
+        return { openRevisions: open.length, pendingByStudent };
+      },
     },
   });
 
@@ -278,6 +359,9 @@ export function createApp({ env, logger, db, sql, version, jobs = new NoopSchedu
   app.route("/api/v1", submissions.router);
   app.route("/api/v1", grading.router);
   app.route("/api/v1", exams.router);
+  app.route("/api/v1", messaging.router);
+  app.route("/api/v1", attendance.router);
+  app.route("/api/v1", reports.router);
 
   app.doc31("/api/v1/openapi.json", {
     openapi: "3.1.0",
@@ -290,6 +374,11 @@ export function createApp({ env, logger, db, sql, version, jobs = new NoopSchedu
     /** Tareas periódicas idempotentes (las arranca index.ts; con pg-boss pasarán a trabajos programados). */
     maintenance: { purgeStaleUploads: files.purgeStaleUploads },
     /** Manejadores de trabajos programados (idempotentes). */
-    jobs: { examAutoSubmit: exams.jobs.autoSubmit, examSweep: exams.jobs.sweep },
+    jobs: {
+      examAutoSubmit: exams.jobs.autoSubmit,
+      examSweep: exams.jobs.sweep,
+      /** Anuncios de publicación programada y recordatorios de 24 h (cada 5 min). */
+      assignmentNotices: assignments.api.noticesSweep,
+    },
   });
 }

@@ -36,7 +36,7 @@ export class SubmitAssignmentUseCase {
     content: SubmissionContent,
     idempotencyKey: string | null,
   ): Promise<ReceiptDto> {
-    const { assignment } = await this.d.assignments.forStudent(actor, assignmentId);
+    const { assignment, course } = await this.d.assignments.forStudent(actor, assignmentId);
     if (assignment.submissionModes.includes("quiz")) {
       throw new SubmissionBlockedError("Este es un examen en línea: preséntalo desde «Exámenes».", { reason: "QUIZ" });
     }
@@ -104,6 +104,11 @@ export class SubmitAssignmentUseCase {
         entityType: "submission",
         entityId: submission.id,
         details: { receiptNumber: added.receiptNumber, version: added.number, late: added.late },
+      });
+      await this.d.notifier.notify(actor.institutionId, {
+        userIds: [course.teacherId],
+        text: `${studentName} envió ${assignment.title} (versión ${added.number}).`,
+        link: `/entregas/${submission.id}`,
       });
       return added;
     });

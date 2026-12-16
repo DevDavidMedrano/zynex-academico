@@ -9,6 +9,8 @@ export const JOBS = {
   examAutoSubmit: EXAM_AUTO_SUBMIT_JOB,
   /** Barrido de respaldo cada minuto: envía cualquier intento vencido que no se haya enviado. */
   examSweep: "exam-sweep",
+  /** Cada 5 min: anuncia actividades cuya publicación programada llegó y envía recordatorios de 24 h. */
+  assignmentNotices: "assignment-notices",
 } as const;
 
 /** pg-boss sobre la misma base PostgreSQL (sin Redis). */

@@ -101,6 +101,15 @@ export class DrizzleUserAccountRepository implements UserAccountRepository {
     return { items: rows.map(toAccount), total: totalRow?.n ?? 0 };
   }
 
+  async activeIds(institutionId: string, roles: readonly UserAccount["role"][]) {
+    if (roles.length === 0) return [];
+    const rows = await this.db
+      .select({ id: users.id })
+      .from(users)
+      .where(and(eq(users.institutionId, institutionId), eq(users.active, true), inArray(users.role, [...roles])));
+    return rows.map((r) => r.id);
+  }
+
   async countActiveAdmins(institutionId: string) {
     const [row] = await this.db
       .select({ n: count() })

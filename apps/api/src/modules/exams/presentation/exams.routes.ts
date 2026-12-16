@@ -13,8 +13,10 @@ import {
 } from "@zynex/contracts";
 import type { AuthGuards } from "../../../presentation/http/auth-guards";
 import { createRouter } from "../../../presentation/http/create-router";
+import { csvResponse } from "../../../presentation/http/csv";
 import { IdParams, jsonBody, jsonResponse } from "../../../presentation/http/openapi-helpers";
 import type { DeleteExamUseCase } from "../application/delete-exam.use-case";
+import type { ExportExamResultsUseCase } from "../application/export-exam-results.use-case";
 import type { GetAttemptReviewUseCase } from "../application/get-attempt-review.use-case";
 import type { GetStudentExamUseCase } from "../application/get-student-exam.use-case";
 import type { GetTeacherExamUseCase } from "../application/get-teacher-exam.use-case";
@@ -41,6 +43,7 @@ interface Deps {
   start: StartAttemptUseCase;
   saveAnswers: SaveAnswersUseCase;
   submit: SubmitAttemptUseCase;
+  exportResults: ExportExamResultsUseCase;
 }
 
 const tags = ["Exámenes"];
@@ -124,6 +127,20 @@ export function createExamsRoutes(d: Deps) {
         responses: { 200: jsonResponse(ExamResultsSchema, "Resultados") },
       }),
       async (c) => c.json(await d.results.execute(c.get("actor"), c.req.valid("param").id), 200),
+    )
+    .openapi(
+      createRoute({
+        method: "get",
+        path: "/exams/{id}/results.csv",
+        tags,
+        summary: "Resultados en CSV",
+        middleware: [teacher] as const,
+        request: { params: IdParams },
+        responses: {
+          200: { description: "CSV (UTF-8 con BOM)", content: { "text/csv": { schema: { type: "string" } } } },
+        },
+      }),
+      async (c) => csvResponse(await d.exportResults.execute(c.get("actor"), c.req.valid("param").id)),
     )
     .openapi(
       createRoute({

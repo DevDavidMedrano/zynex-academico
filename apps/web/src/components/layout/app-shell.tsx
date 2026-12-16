@@ -6,6 +6,7 @@ import { Brand } from "@/features/auth/components/brand";
 import { SignOutButton } from "@/features/auth/components/sign-out-button";
 import { useInstitution } from "@/features/institution/api/institution-api";
 import { getTerminology } from "@/features/institution/lib/terminology";
+import { NotificationBell } from "@/features/messaging/components/notification-bell";
 import { ROLE_LABELS } from "@/lib/labels";
 import { cn } from "@/lib/utils";
 import { NAV_BY_ROLE } from "./navigation";
@@ -158,7 +159,7 @@ export function AppShell() {
           >
             <Menu className="size-5" aria-hidden="true" />
           </button>
-          <span className="min-w-0 truncate text-sm text-muted-foreground">
+          <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
             {institution?.name ?? "ZYNEX Académico"}
             {title && (
               <>
@@ -167,6 +168,7 @@ export function AppShell() {
               </>
             )}
           </span>
+          {me && <NotificationBell />}
         </header>
         <main id="contenido" tabIndex={-1} className="mx-auto max-w-6xl px-4 py-6 md:px-7 md:py-7">
           <Outlet />

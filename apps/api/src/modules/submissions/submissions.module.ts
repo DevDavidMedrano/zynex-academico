@@ -3,6 +3,7 @@ import type { AuthGuards } from "../../presentation/http/auth-guards";
 import type { AuditTrail } from "../../shared/kernel/audit-trail";
 import type { Clock } from "../../shared/kernel/clock";
 import type { IdGenerator } from "../../shared/kernel/id-generator";
+import type { Notifier } from "../../shared/kernel/notifier";
 import type { RateLimiter } from "../../shared/kernel/rate-limiter";
 import { GetMyAssignmentUseCase } from "./application/get-my-assignment.use-case";
 import { GetRosterUseCase } from "./application/get-roster.use-case";
@@ -36,6 +37,7 @@ export interface SubmissionsModuleDeps {
   limits: SubmissionLimits;
   grades: GradeLookup;
   rateLimiter: RateLimiter;
+  notifier: Notifier;
 }
 
 /** Entregas: borrador, envío con folio y versiones, corrección solicitada y exentos. */
@@ -53,6 +55,7 @@ export function createSubmissionsModule(m: SubmissionsModuleDeps) {
     clock: m.clock,
     ids: m.ids,
     rateLimiter: m.rateLimiter,
+    notifier: m.notifier,
   };
   const recordQuizVersion = new RecordQuizVersionUseCase(deps);
   const router = createSubmissionsRoutes({
@@ -77,6 +80,10 @@ export function createSubmissionsModule(m: SubmissionsModuleDeps) {
         (await repo.studentsWithVersions(institutionId, assignmentId)).length > 0,
       studentsWithVersions: (institutionId: string, assignmentId: string) =>
         repo.studentsWithVersions(institutionId, assignmentId),
+      exemptStudents: async (institutionId: string, assignmentId: string) =>
+        (await repo.list(institutionId, { assignmentIds: [assignmentId] }))
+          .filter((s) => s.status === "exempt")
+          .map((s) => s.studentId),
       /** Para exámenes: versión con folio de un intento enviado. */
       recordQuizVersion: (
         institutionId: string,

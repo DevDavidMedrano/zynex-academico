@@ -10,6 +10,7 @@ import type { RateLimiter } from "../../shared/kernel/rate-limiter";
 import { AttemptFinalizer } from "./application/attempt-finalizer";
 import { AutoSubmitUseCase } from "./application/auto-submit.use-case";
 import { DeleteExamUseCase } from "./application/delete-exam.use-case";
+import { ExportExamResultsUseCase } from "./application/export-exam-results.use-case";
 import { GetAttemptReviewUseCase } from "./application/get-attempt-review.use-case";
 import { GetStudentExamUseCase } from "./application/get-student-exam.use-case";
 import { GetTeacherExamUseCase } from "./application/get-teacher-exam.use-case";
@@ -70,13 +71,15 @@ export function createExamsModule(m: ExamsModuleDeps) {
   const finalizer = new AttemptFinalizer(deps);
   const autoSubmit = new AutoSubmitUseCase(deps, finalizer);
   const sweep = new SweepExpiredAttemptsUseCase(deps, autoSubmit, m.logger);
+  const results = new ListExamResultsUseCase(deps);
   const router = createExamsRoutes({
     guards: m.guards,
     list: new ListTeacherExamsUseCase(deps),
     save: new SaveExamUseCase(deps),
     get: new GetTeacherExamUseCase(deps),
     remove: new DeleteExamUseCase(deps),
-    results: new ListExamResultsUseCase(deps),
+    results,
+    exportResults: new ExportExamResultsUseCase(deps, results),
     review: new GetAttemptReviewUseCase(deps),
     grade: new ReviewAttemptUseCase(deps, finalizer),
     listMine: new ListStudentExamsUseCase(deps),

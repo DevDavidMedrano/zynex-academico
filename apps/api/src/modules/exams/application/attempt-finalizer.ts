@@ -95,6 +95,7 @@ export class AttemptFinalizer {
         latePenaltyPct: assignment.latePenaltyPct,
         pending: best.pending,
         publish,
+        title: assignment.title,
         feedback: extra.feedback,
         privateNote: extra.privateNote,
       },

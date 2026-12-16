@@ -49,5 +49,5 @@ export interface PeopleDirectory {
 
 /** Escala y umbrales de la escuela (módulo institutions). */
 export interface GradingSettings {
-  get(actor: Actor): Promise<{ gradeScale: number; passingGrade: number; riskThreshold: number }>;
+  get(actor: Actor): Promise<{ gradeScale: number; passingGrade: number; riskThreshold: number; decimals: number }>;
 }
